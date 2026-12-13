@@ -10,7 +10,25 @@
 
 ## About QVR Watch
 
-QVR Watch records video with a full Android watch's own camera. QVR Watch Control starts and stops it from your phone over Bluetooth. No internet, no account, no adverts. In beta.
+QVR Watch records with a full Android watch's camera, and QVR Watch Control starts and stops it from your phone. In beta.
+
+### On the watch
+
+- **One-tap recording:** Choose camera 1 or 2 and press Record.
+- **Quality:** Low, medium or high, matched to what the camera supports.
+- **File length:** Unlimited, or 1 to 60 minutes per file, with an optional next file.
+- **Looks after itself:** Stops and saves at 10% battery or when space runs low.
+
+### From the phone
+
+- **Start and stop:** Over Bluetooth, even with the watch screen off.
+- **Live status:** Recording time, camera, battery and free space.
+- **Settings from afar:** Change the watch's settings without touching it.
+
+### Your recordings
+
+- **Saved on the watch:** Ordinary video files in Movies/QVR Watch.
+- **Play or delete:** From the recordings list, with a confirmation before deleting.
 
 > **Please read before you download:** Some uses of QVR Watch can break the law. [What the law says](https://torusapps.com/law/#qvr-watch).
 
