@@ -1,8 +1,10 @@
-QVR Watch 1.0.0, first test build. Two apps:
+QVR Watch 1.0.1-beta1
 
-- QVR-Watch.apk goes on a full Android watch with a camera. It records video with sound, saved on the watch.
-- QVR-Watch-Control.apk goes on your phone. It starts and stops recording on the watch over Bluetooth, and changes the watch's recording settings.
+New
+- QVR Watch and QVR Watch Control are now open source under the GNU GPL version 3. Anyone can read the code, check what it does and build it themselves: github.com/CustomGPTer/qvr-watch
+- QVR Watch Control has a new "About and open source" button, and the watch screen shows the open-source credit.
+- Each release is now checked automatically against the published source, file for file.
 
-Both need Android 10 or later and Bluetooth Classic. They are not for Wear OS-only, Apple, Huawei or fitness watches. Neither app uses the internet, an account or the cloud.
+Nothing else has changed. Install each over your current copy to keep your settings.
 
-This build has not yet been tried on a real watch.
+Both need Android 10 or later and Bluetooth Classic. Neither app uses the internet, an account or the cloud.
