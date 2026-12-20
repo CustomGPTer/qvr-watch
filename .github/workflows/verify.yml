@@ -1,0 +1,49 @@
+# Builds QVR Watch and QVR Watch Control from this source and checks that
+# the published APKs match them file for file. Runs on each release, or
+# from the Actions tab.
+name: Verify release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to check, such as v1.0.1-beta1
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+      - name: Install the build tools
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openjdk-21-jdk-headless
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0" "platforms;android-37.2" > /dev/null
+          cd QVRWatch
+          mkdir -p toolchain/sdk/build-tools toolchain/sdk/platforms signing
+          ln -s "$ANDROID_HOME/build-tools/37.0.0" toolchain/sdk/build-tools/37.0.0
+          ln -s "$ANDROID_HOME/platforms/android-37.2" toolchain/sdk/platforms/android-37.2
+          ln -s /usr/lib/jvm/java-21-openjdk-amd64 toolchain/jdk
+          curl -sSfL -o toolchain/ecj-3.42.0.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.42.0/ecj-3.42.0.jar
+          echo "29f6d3918ee02db4400c103bc25dd90a22491c3a395867d9393070cb96a7dd29  toolchain/ecj-3.42.0.jar" | sha256sum -c
+          # A throwaway key: only the original key can make the signature files,
+          # and those are left out of the comparison.
+          echo throwaway-key-pass > signing/signing-password.txt
+          keytool -genkeypair -storetype PKCS12 -keystore signing/QVR_Modern_Signing_Key.p12 -storepass:file signing/signing-password.txt -alias qvr-modern -keyalg RSA -keysize 2048 -validity 1 -dname CN=Verify
+      - name: Build from source
+        working-directory: QVRWatch
+        run: sudo python3 tools/build.py
+      - name: Download the published APKs
+        run: gh release download "${{ github.event.release.tag_name || inputs.tag }}" --pattern '*.apk' --dir published
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Compare
+        run: |
+          sha256sum published/*.apk
+          python3 .github/verify_apk.py published/QVR-Watch.apk QVRWatch/release/QVR_Watch_*.apk
+          python3 .github/verify_apk.py published/QVR-Watch-Control.apk QVRWatch/release/QVR_Watch_Control_*.apk

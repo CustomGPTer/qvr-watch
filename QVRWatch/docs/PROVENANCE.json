@@ -1,0 +1,8 @@
+{
+  "sourceRecoveryFilename": "QVR_PRIVATE_Full_Recovery_2_4_0_With_Toolchain (1).zip",
+  "sourceRecoverySha256": "665205c439bb6e30f94381bf022b372264fde0881ec00c28027fa0f89239acf5",
+  "originalApkFilename": "QVR_Offline_Modern_2_4_0_beta1 (1).apk",
+  "originalApkSha256": "efc1e76f8c8355503cf47ccc9495f81a4fc51b68fd699aaf9e513169913bf145",
+  "relationship": "Separate new watch/controller native Java apps. Original key and offline toolchain reused. Original QVR app/package/source not modified.",
+  "built": "2026-11-18"
+}
