@@ -36,6 +36,36 @@ public final class HostTests {
         int[] original={640,480};int[] copy=Policy.size(new int[][]{original},1);copy[0]=1;check(original[0]==640,"Camera size result is independent");
         for(boolean reached:new boolean[]{false,true})for(boolean split:new boolean[]{false,true})for(String blocked:new String[]{"","Low battery"})check(Policy.rotate(reached,split,blocked)==(reached&&split&&blocked.isEmpty()),"Rollover never bypasses protection");
         check(Policy.elapsed(-1).equals("00:00:00"),"Negative elapsed");check(Policy.elapsed(3661000).equals("01:01:01"),"Elapsed hours");
+        for(int sensor:new int[]{0,90,180,270})for(int rotation:new int[]{0,90,180,270}){
+            int front=Policy.orientation(sensor,rotation,true),rear=Policy.orientation(sensor,rotation,false);
+            check(front>=0&&front<360&&(front-rotation+360)%360==sensor,"Front display rotation");
+            check(rear>=0&&rear<360&&(rear+rotation)%360==sensor,"Rear display rotation");
+        }
+        check(Policy.rate(30,15,30,33333334),"Accept normal 30 fps rounding");
+        check(!Policy.rate(30,15,30,40000000),"Reject camera limited to 25 fps");
+        check(Policy.rate(25,15,30,40000000),"Lower supported rate accepted");
+        check(!Policy.rate(15,24,30,0),"Rejected rate outside AE bounds");
+        check(!Policy.rate(60,30,60,0),"Avoid high-speed capture sessions");
+        check(Policy.clock(false,5234,2000,3000)==0,"Idle timer clears immediately");
+        check(Policy.clock(true,5234,2000,3000)==6234,"Interpolate one second locally");
+        check(Policy.clock(true,5234,2000,1500)==5234,"Clock cannot move behind sample");
+        check(Policy.clock(true,13,6000,6017)==30,"Resynchronise on next clip");
+        check(Policy.current(1,1,"A","A","A"),"Confirmed connection allowed");
+        check(!Policy.current(1,2,"A","B","A"),"Delayed watch A rejected after switch");
+        check(!Policy.current(1,2,"A","A","A"),"Stale socket rejected even after switching back");
+        check(!Policy.current(1,1,"A","B","A"),"Changed preference blocks old socket");
+        check(!Policy.current(1,1,"B","B","A"),"Wrong remote device rejected");
+        for(int diameter:new int[]{160,192,240,320,360,480,540}){
+            int margin=Policy.roundInset(diameter);
+            check(Math.hypot(diameter/2.0-margin,diameter/2.0-margin)<=diameter/2.0,"Round controls remain inside circle");
+        }
+        check(Policy.result(false,true,false,false,false)==Policy.Result.CANCELLED,"Cancel startup");
+        check(Policy.result(false,false,true,false,false)==Policy.Result.STOPPED,"Stop between clips");
+        check(Policy.result(false,false,false,false,false)==Policy.Result.IDLE,"Idle Stop never claims a save");
+        check(Policy.result(true,false,false,false,true)==Policy.Result.PENDING,"Publication failed with URI retained");
+        check(Policy.result(true,false,false,false,false)==Policy.Result.FAILED,"Save failed without URI");
+        check(Policy.result(true,false,false,true,false)==Policy.Result.SAVED,"Only published file is saved");
+        check(!Policy.Result.PENDING.ok()&&!Policy.Result.FAILED.ok()&&!Policy.Result.CANCELLED.ok(),"No false positive save ACK");
         for(String packet:new String[]{"{}","{\"op\":\"start\"}","Camera 2 · 720 × 1280","",repeat('x',Wire.MAX)}){
             ByteArrayOutputStream out=new ByteArrayOutputStream();Wire.write(out,packet);ByteArrayInputStream in=new ByteArrayInputStream(out.toByteArray());check(packet.equals(Wire.read(in)),"Exact wire roundtrip");check(Wire.read(in)==null,"Clean EOF");}
         throwsIo(()->Wire.read(bytes("partial")),"Partial packet rejected");

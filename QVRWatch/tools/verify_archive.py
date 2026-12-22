@@ -13,4 +13,4 @@ for line in checks.read_text().splitlines():
     if not file.is_file():raise SystemExit('MISSING: '+relative)
     if hashlib.sha256(file.read_bytes()).hexdigest()!=expected:raise SystemExit('CHANGED: '+relative)
     count+=1
-print('PASS:',count,'recovery-file SHA-256 checksums')
+print('PASS:',count,'source-file SHA-256 checksums')

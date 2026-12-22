@@ -10,7 +10,7 @@ QVR Watch records with a full Android watch's camera, and QVR Watch Control star
 
 ## Permissions
 
-Watch: camera, microphone, Bluetooth, notifications and recording in the background. Phone: Bluetooth and notifications. No internet, no location, no adverts and no tracking.
+Watch: camera, microphone (only when sound is on), Bluetooth, notifications and recording in the background. Phone: Bluetooth and notifications. No internet, no location, no adverts and no tracking.
 
 ## Check the APK matches this code
 

@@ -15,66 +15,213 @@ import uk.co.qvr.link.*;
 
 public final class LinkService extends Service {
     public static volatile LinkService instance;
-    private static volatile String watchState="{}";
-    public static volatile String message="Not connected",lastResult="";
-    public static volatile boolean connected=false;
-    public static volatile long lastSeen=0;
-    public static volatile String pending="";
-    private volatile long pendingSince,connectedAt;private volatile String address="";private volatile boolean alive;
-    private volatile BluetoothSocket socket;
-    private Handler handler=new Handler(Looper.getMainLooper());
-    private final ThreadPoolExecutor writer=new ThreadPoolExecutor(1,1,30,TimeUnit.SECONDS,new ArrayBlockingQueue<Runnable>(16),new ThreadPoolExecutor.AbortPolicy());
-    public static JSONObject state(){try{return new JSONObject(watchState);}catch(Exception e){return new JSONObject();}}
-    public static boolean fresh(){return connected&&SystemClock.elapsedRealtime()-lastSeen<8000;}
-    public void onCreate(){super.onCreate();instance=this;alive=true;
-        NotificationChannel channel=new NotificationChannel("link","Watch connection",NotificationManager.IMPORTANCE_LOW);channel.setSound(null,null);channel.enableVibration(false);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
-    }
-    public int onStartCommand(Intent intent,int flags,int id){if(intent==null){stopSelf();return START_NOT_STICKY;}if(intent.getBooleanExtra("disconnect",false)){stopSelf();return START_NOT_STICKY;}
-        try{startForeground(2,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);}catch(Exception e){message="Cannot keep Bluetooth connection: "+e.getMessage();stopSelf();return START_NOT_STICKY;}
-        String next=getSharedPreferences("control",0).getString("watch","");if(next.isEmpty()){message="Choose a paired watch";stopSelf();return START_NOT_STICKY;}
-        if(!next.equals(address)){address=next;close();}startThread();handler.removeCallbacks(check);handler.post(check);return START_NOT_STICKY;
-    }
-    private Notification notification(){PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        PendingIntent disconnect=PendingIntent.getService(this,1,new Intent(this,LinkService.class).putExtra("disconnect",true),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(this,"link").setSmallIcon(uk.co.qvr.watchcontrol.R.drawable.ic_record).setContentTitle("QVR Watch Control").setContentText(message).setContentIntent(open).setOngoing(true).setDefaults(0).setOnlyAlertOnce(true).addAction(new Notification.Action.Builder(null,"Disconnect",disconnect).build()).build();}
-    private void updateNotification(){if(alive)((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(2,notification());}
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final ThreadPoolExecutor writer=new ThreadPoolExecutor(1,1,30,TimeUnit.SECONDS,
+        new ArrayBlockingQueue<Runnable>(16),new ThreadPoolExecutor.AbortPolicy());
+    private volatile String message="Not connected";
+    // Every connection, including a reconnect to the same address, has its own identity.
+    private boolean alive,connected;
+    private long generation,pendingSince,connectedAt,lastSeen;
+    private String address="",identity="",pending="",operation="",lastResult="",confirmed="";
+    private JSONObject status=new JSONObject();
+    private BluetoothSocket socket;
     private Thread link;
-    private void startThread(){if(link!=null&&link.isAlive())return;link=new Thread(()->{
-        while(alive){BluetoothSocket current=null;
-            try{BluetoothAdapter adapter=((BluetoothManager)getSystemService(BLUETOOTH_SERVICE)).getAdapter();if(adapter==null||!adapter.isEnabled())throw new IOException("Enable Bluetooth on the phone");
-                BluetoothDevice device=adapter.getRemoteDevice(address);if(device.getBondState()!=BluetoothDevice.BOND_BONDED)throw new IOException("Pair this watch in Bluetooth settings first");
-                message="Connecting to watch…";handler.post(()->updateNotification());
-                current=device.createRfcommSocketToServiceRecord(Wire.SERVICE);socket=current;final BluetoothSocket attempt=current;
-                handler.postDelayed(()->{if(alive&&socket==attempt&&!connected)try{attempt.close();}catch(Exception ignored){}},20000);
-                current.connect();if(!alive){current.close();break;}connected=true;lastSeen=0;connectedAt=SystemClock.elapsedRealtime();message="Connected · waiting for watch status";
+
+    public static final class ViewState {
+        public String connection="Disconnected",result="",identity="";
+        public boolean waiting,fresh;
+        public long lastSeen;
+        public JSONObject state=new JSONObject();
+    }
+    public static ViewState view(){
+        LinkService service=instance;
+        return service==null?new ViewState():service.snapshot();
+    }
+    private synchronized ViewState snapshot(){
+        ViewState v=new ViewState();
+        v.fresh=fresh();
+        v.connection=message+(connected&&!v.fresh?" · status unavailable":"");
+        v.result=lastResult;v.waiting=!pending.isEmpty();
+        if(v.fresh){v.identity=identity;v.lastSeen=lastSeen;v.state=status;}
+        return v;
+    }
+    private String selected(){return getSharedPreferences("control",0).getString("watch","");}
+    public static void select(Context c,String next){
+        LinkService service=instance;
+        if(service!=null)service.invalidate();
+        c.getSharedPreferences("control",0).edit().putString("watch",next).apply();
+    }
+    private synchronized boolean matches(long token,String target){
+        return alive&&instance==this&&Policy.current(token,generation,target,selected(),address);
+    }
+    private boolean active(long token,String target,BluetoothSocket attempt){
+        return attempt!=null&&attempt==socket&&matches(token,target)
+            &&target.equals(attempt.getRemoteDevice().getAddress());
+    }
+    private boolean fresh(){
+        return connected&&lastSeen>0&&SystemClock.elapsedRealtime()-lastSeen<8000
+            &&active(generation,address,socket);
+    }
+    public void onCreate(){
+        super.onCreate();alive=true;instance=this;
+        NotificationChannel channel=new NotificationChannel("link","Watch connection",NotificationManager.IMPORTANCE_LOW);
+        channel.setSound(null,null);channel.enableVibration(false);
+        ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
+    }
+    public synchronized int onStartCommand(Intent intent,int flags,int id){
+        if(intent==null||intent.getBooleanExtra("disconnect",false)){invalidate();stopSelf(id);return START_NOT_STICKY;}
+        try{startForeground(2,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);}
+        catch(Exception e){message="Cannot keep Bluetooth connection: "+e.getMessage();stopSelf(id);return START_NOT_STICKY;}
+        String next=selected();
+        if(next.isEmpty()){message="Choose a paired watch";stopSelf(id);return START_NOT_STICKY;}
+        if(!next.equals(address)||link==null||!link.isAlive()){
+            invalidate();address=next;
+            long token=generation;
+            link=new Thread(()->connect(token,next),"QVR-phone-link");link.start();
+        }
+        handler.removeCallbacks(check);handler.post(check);return START_NOT_STICKY;
+    }
+    private Notification notification(){
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent disconnect=PendingIntent.getService(this,1,new Intent(this,LinkService.class).putExtra("disconnect",true),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        return new Notification.Builder(this,"link").setSmallIcon(uk.co.qvr.watchcontrol.R.drawable.ic_record)
+            .setContentTitle("QVR Watch Control").setContentText(message).setContentIntent(open)
+            .setOngoing(true).setDefaults(0).setOnlyAlertOnce(true)
+            .addAction(new Notification.Action.Builder(null,"Disconnect",disconnect).build()).build();
+    }
+    private void updateNotification(){
+        handler.post(()->{if(alive&&instance==this)((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(2,notification());});
+    }
+    private void connect(long token,String target){
+        while(matches(token,target)){
+            BluetoothSocket attempt=null;
+            try{
+                BluetoothAdapter adapter=((BluetoothManager)getSystemService(BLUETOOTH_SERVICE)).getAdapter();
+                if(adapter==null||!adapter.isEnabled())throw new IOException("Enable Bluetooth on the phone");
+                BluetoothDevice device=adapter.getRemoteDevice(target);
+                if(device.getBondState()!=BluetoothDevice.BOND_BONDED)throw new IOException("Pair this watch in Bluetooth settings first");
+                synchronized(this){
+                    if(!matches(token,target))return;
+                    message="Connecting to watch…";updateNotification();
+                }
+                attempt=device.createRfcommSocketToServiceRecord(Wire.SERVICE);
+                final BluetoothSocket current=attempt;
+                synchronized(this){
+                    if(!matches(token,target)||!target.equals(current.getRemoteDevice().getAddress()))return;
+                    socket=current;
+                    handler.postDelayed(()->{
+                        synchronized(LinkService.this){if(active(token,target,current)&&!connected)close(current);}
+                    },20000);
+                }
+                current.connect();
+                synchronized(this){
+                    if(!active(token,target,current))return;
+                    String name=current.getRemoteDevice().getName();
+                    confirmed=(name==null?"Watch":name)+" · "+target;
+                    identity=UUID.randomUUID().toString();
+                    connected=true;connectedAt=SystemClock.elapsedRealtime();
+                    message=confirmed+" · waiting for status";updateNotification();
+                }
                 InputStream in=current.getInputStream();String packet;
-                while(alive&&socket==current&&(packet=Wire.read(in))!=null){JSONObject j=new JSONObject(packet);if(j.optInt("v")!=Wire.VERSION)throw new IOException("Incompatible watch app version");
-                    if("status".equals(j.optString("type"))){watchState=packet;lastSeen=SystemClock.elapsedRealtime();message="Connected";handler.post(()->updateNotification());}
-                    else if("ack".equals(j.optString("type"))&&j.optString("id").equals(pending)){lastResult=j.optBoolean("ok")?"Command accepted":j.optString("error","Command failed");pending="";}
+                while((packet=Wire.read(in))!=null){
+                    JSONObject j=new JSONObject(packet);
+                    synchronized(this){
+                        if(!active(token,target,current))break;
+                        if(j.optInt("v")!=Wire.VERSION)throw new IOException("Incompatible watch app version");
+                        if("status".equals(j.optString("type"))){
+                            if(!j.optString("capture").equals(status.optString("capture"))&&pending.isEmpty())lastResult="";
+                            status=j;lastSeen=SystemClock.elapsedRealtime();
+                            message="Connected · "+confirmed;updateNotification();
+                        }else if("ack".equals(j.optString("type"))&&!pending.isEmpty()&&pending.equals(j.optString("id"))){
+                            if(!j.optString("result").isEmpty()){
+                                try{lastResult=Policy.Result.valueOf(j.optString("result")).text;}
+                                catch(IllegalArgumentException e){lastResult="Check watch status";}
+                            }else if(!j.optBoolean("ok"))lastResult=j.optString("error","Command failed");
+                            else if("settings".equals(operation))lastResult="Settings saved";
+                            else if("stop".equals(operation))lastResult="Check final result on watch";
+                            else lastResult="";
+                            pending="";
+                        }
+                    }
                 }
                 throw new IOException("Watch disconnected");
-            }catch(Exception e){if(alive){message=e.getMessage()==null?"Connection lost":e.getMessage();if(!pending.isEmpty())lastResult="Connection lost. Check watch status after reconnecting.";}}
-            finally{connected=false;lastSeen=0;pending="";if(socket==current)socket=null;try{if(current!=null)current.close();}catch(Exception ignored){}handler.post(()->updateNotification());}
-            if(alive)try{Thread.sleep(4000);}catch(InterruptedException ignored){}
+            }catch(Exception e){
+                synchronized(this){
+                    if(matches(token,target)){
+                        message=e.getMessage()==null?"Connection lost":e.getMessage();
+                        if(!pending.isEmpty())lastResult="Connection lost. Check watch status after reconnecting.";
+                    }
+                }
+            }finally{
+                synchronized(this){
+                    if(matches(token,target)&&socket==attempt){resetConnection();updateNotification();}
+                }
+                close(attempt);
+            }
+            if(matches(token,target))try{Thread.sleep(4000);}catch(InterruptedException e){return;}
         }
-    },"QVR-phone-link");link.start();}
-    private final Runnable check=new Runnable(){public void run(){if(!alive)return;
-        if(connected&&SystemClock.elapsedRealtime()-(lastSeen>0?lastSeen:connectedAt)>10000){message="Watch status timed out; reconnecting";close();}
-        if(!pending.isEmpty()&&SystemClock.elapsedRealtime()-pendingSince>10000){pending="";lastResult="No acknowledgement. Check current watch status before trying again.";close();}
-        handler.postDelayed(this,1000);
+    }
+    private final Runnable check=new Runnable(){public void run(){
+        synchronized(LinkService.this){
+            if(!alive)return;
+            long now=SystemClock.elapsedRealtime();
+            if(connected&&now-(lastSeen>0?lastSeen:connectedAt)>10000){
+                message="Watch status timed out. Reconnecting";close(socket);resetConnection();
+            }else if(!pending.isEmpty()&&now-pendingSince>10000){
+                lastResult="No acknowledgement. Check watch status before trying again.";close(socket);resetConnection();
+            }
+            handler.postDelayed(this,1000);
+        }
     }};
-    public synchronized String command(String operation,JSONObject settings){
-        if(!fresh()||socket==null)return "Watch is not connected with current status";
+    public synchronized String command(String op,JSONObject settings,ViewState rendered){
+        if(!fresh()||!identity.equals(rendered.identity))return "Watch changed. Check the current connection.";
         if(!pending.isEmpty())return "Waiting for the previous command";
+        String capture=rendered.state.optString("capture");
+        if(!capture.equals(status.optString("capture")))return "Recording changed. Check watch status.";
         final BluetoothSocket current=socket;
+        final String target=address;
+        final long token=generation;
         JSONObject packet=new JSONObject();String id=UUID.randomUUID().toString();
-        try{packet.put("v",Wire.VERSION).put("id",id).put("op",operation);if(settings!=null)packet.put("settings",settings);}catch(Exception e){return "Invalid settings";}
-        pending=id;pendingSince=SystemClock.elapsedRealtime();lastResult="Sending…";
-        try{writer.execute(()->{try{if(current!=socket)throw new IOException("Connection changed");Wire.write(current.getOutputStream(),packet.toString());}catch(Exception e){pending="";lastResult="Command was not confirmed; reconnect and check watch status";try{current.close();}catch(Exception ignored){}}});}
-        catch(RejectedExecutionException e){pending="";return "Connection busy; try again";}
+        try{
+            packet.put("v",Wire.VERSION).put("id",id).put("op",op);
+            if(rendered.state.has("capture"))packet.put("capture",capture);
+            if(settings!=null)packet.put("settings",settings);
+        }catch(Exception e){return "Invalid settings";}
+        pending=id;operation=op;pendingSince=SystemClock.elapsedRealtime();lastResult="Sending…";
+        try{
+            writer.execute(()->{
+                try{
+                    OutputStream out=current.getOutputStream();
+                    synchronized(this){
+                        if(!active(token,target,current)||!pending.equals(id))return;
+                        if(!fresh()||!capture.equals(status.optString("capture")))throw new IOException("Watch state changed");
+                    }
+                    Wire.write(out,packet.toString());
+                }catch(Exception e){
+                    synchronized(this){
+                        if(active(token,target,current)&&id.equals(pending)){
+                            lastResult="Command was not confirmed. Reconnect and check watch status.";
+                            close(current);resetConnection();
+                        }
+                    }
+                }
+            });
+        }catch(RejectedExecutionException e){pending="";lastResult="";return "Connection busy. Try again.";}
         return "";
     }
-    private synchronized void close(){connected=false;lastSeen=0;try{if(socket!=null)socket.close();}catch(Exception ignored){}socket=null;}
-    public void onDestroy(){alive=false;handler.removeCallbacksAndMessages(null);close();if(link!=null)link.interrupt();writer.shutdownNow();instance=null;pending="";message="Disconnected";lastResult="";stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();}
+    private static void close(BluetoothSocket s){try{if(s!=null)s.close();}catch(Exception ignored){}}
+    private void resetConnection(){
+        connected=false;lastSeen=0;socket=null;identity="";pending="";confirmed="";status=new JSONObject();
+    }
+    private synchronized void invalidate(){
+        generation++;address="";message="Not connected";lastResult="";
+        if(link!=null)link.interrupt();link=null;
+        close(socket);resetConnection();
+    }
+    public synchronized void onDestroy(){
+        alive=false;invalidate();handler.removeCallbacksAndMessages(null);writer.shutdownNow();
+        if(instance==this)instance=null;
+        stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy();
+    }
     public IBinder onBind(Intent i){return null;}
 }

@@ -20,21 +20,16 @@ QVR Watch is free and open source under the [GNU GPL version 3](LICENSE), with t
 
 ### Build it yourself
 
-Linux or WSL, Python 3, JDK 21, Android SDK Platform 37.2, Build Tools 37.0.0 and ECJ 3.42.0. Link them into a `toolchain` folder, add a signing key of your own, then build both apps:
+Linux or WSL, Python 3.9 or later, JDK 17 or 21, Android SDK Platform 36 and Build Tools 35.0.0. Point `ANDROID_HOME` at your SDK, then build both apps:
 
 ```
 cd QVRWatch
-mkdir -p toolchain/sdk/build-tools toolchain/sdk/platforms signing
-ln -s $ANDROID_HOME/build-tools/37.0.0 toolchain/sdk/build-tools/37.0.0
-ln -s $ANDROID_HOME/platforms/android-37.2 toolchain/sdk/platforms/android-37.2
-ln -s /usr/lib/jvm/java-21-openjdk-amd64 toolchain/jdk
-curl -L -o toolchain/ecj-3.42.0.jar https://repo1.maven.org/maven2/org/eclipse/jdt/ecj/3.42.0/ecj-3.42.0.jar
-echo my-password > signing/signing-password.txt
-keytool -genkeypair -storetype PKCS12 -keystore signing/QVR_Modern_Signing_Key.p12 -storepass:file signing/signing-password.txt -alias qvr-modern -keyalg RSA -keysize 3072 -dname CN=Me
+export ANDROID_HOME=$HOME/Android/Sdk
 python3 tools/build.py
+python3 tools/test.py
 ```
 
-Your copy is signed with your own key, so it installs as a separate copy. `.github/verify_apk.py` compares your build with the published APKs.
+The two unsigned apps are written to `build/watch/aligned.apk` and `build/control/aligned.apk`. Sign them with your own key to install them as separate copies; [BUILD_AND_SIGN.md](QVRWatch/BUILD_AND_SIGN.md) has the steps. `.github/verify_apk.py` compares your build with the published APKs.
 
 ## About QVR Watch
 
@@ -43,20 +38,20 @@ QVR Watch records with a full Android watch's camera, and QVR Watch Control star
 ### On the watch
 
 - **One-tap recording:** Choose camera 1 or 2 and press Record.
-- **Quality:** Low, medium or high, matched to what the camera supports.
+- **Quality:** Low, medium or high, matched to what the camera supports, with the size and frame rate shown.
 - **File length:** Unlimited, or 1 to 60 minutes per file, with an optional next file.
 - **Looks after itself:** Stops and saves at 10% battery or when space runs low.
 
 ### From the phone
 
-- **Start and stop:** Over Bluetooth, even with the watch screen off.
+- **Start and stop:** Over Bluetooth, even with the watch screen off, and the phone shows whether each video saved.
 - **Live status:** Recording time, camera, battery and free space.
 - **Settings from afar:** Change the watch's settings without touching it.
 
 ### Your recordings
 
 - **Saved on the watch:** Ordinary video files in Movies/QVR Watch.
-- **Play or delete:** From the recordings list, with a confirmation before deleting.
+- **Play or delete:** From the recordings list, with a confirmation before deleting. A video that couldn't be finished can be retried.
 
 > **Please read before you download:** Some uses of QVR Watch can break the law. [What the law says](https://torusapps.com/law/#qvr-watch).
 

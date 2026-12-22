@@ -25,28 +25,83 @@ final class Cameras {
         return a;
     }
     static boolean contains(JSONArray a,String id) { for(int i=0;i<a.length();i++)if(a.optJSONObject(i).optString("id").equals(id))return true;return false; }
-    static int[] size(CameraCharacteristics ch,int quality) {
+    static final class Profile {
+        final int w,h,rate,bitrate;
+        final Range<Integer> range;
+        Profile(Size size,int fps,int bits,Range<Integer> ae){
+            w=size.getWidth();h=size.getHeight();rate=fps;bitrate=bits;range=ae;
+        }
+        String label(){return w+" × "+h+" · "+rate+" fps";}
+    }
+    private static Range<Integer> range(Range<Integer>[] ranges,int rate,long minimum){
+        Range<Integer> best=null;
+        if(ranges!=null)for(Range<Integer> r:ranges){
+            if(!Policy.rate(rate,r.getLower(),r.getUpper(),minimum))continue;
+            if(best==null||r.getUpper()<best.getUpper()
+                    ||(r.getUpper().equals(best.getUpper())&&r.getLower()>best.getLower()))best=r;
+        }
+        return best;
+    }
+    private static int bitrate(List<MediaCodecInfo.VideoCapabilities> encoders,Size size,int rate){
+        for(MediaCodecInfo.VideoCapabilities cap:encoders)try{
+            if(cap.areSizeAndRateSupported(size.getWidth(),size.getHeight(),rate)){
+                long pixels=(long)size.getWidth()*size.getHeight();
+                return cap.getBitrateRange().clamp((int)Math.max(500000,Math.min(10000000,pixels*4)));
+            }
+        }catch(IllegalArgumentException ignored){}
+        return 0;
+    }
+    static ArrayList<Profile> profiles(CameraCharacteristics ch,int quality){
         StreamConfigurationMap map=ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
         Size[] sizes=map==null?null:map.getOutputSizes(MediaRecorder.class);
         if(sizes==null)throw new IllegalArgumentException("Camera cannot record video");
-        ArrayList<int[]> supported=new ArrayList<int[]>();
-        // Filter against an actual H.264 encoder as well as the camera HAL.
-        MediaCodecList codecs=new MediaCodecList(MediaCodecList.REGULAR_CODECS);
-        for(Size s:sizes) {
-            boolean encoded=false;
-            for(MediaCodecInfo info:codecs.getCodecInfos())if(info.isEncoder()) {
-                try { MediaCodecInfo.VideoCapabilities v=info.getCapabilitiesForType("video/avc").getVideoCapabilities();
-                    if(v!=null&&v.isSizeSupported(s.getWidth(),s.getHeight())){encoded=true;break;}
-                }catch(Exception ignored){}
-            }
-            if(encoded)supported.add(new int[]{s.getWidth(),s.getHeight()});
-        }
-        return Policy.size(supported.toArray(new int[0][]),quality);
-    }
-    static Range<Integer> fps(CameraCharacteristics ch) {
         Range<Integer>[] ranges=ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
-        Range<Integer> best=null;int score=Integer.MAX_VALUE;
-        if(ranges!=null)for(Range<Integer> r:ranges){int n=Math.abs(r.getUpper()-30)*10+Math.abs(r.getLower()-15);if(n<score){score=n;best=r;}}
-        return best;
+        ArrayList<MediaCodecInfo.VideoCapabilities> encoders=new ArrayList<>();
+        for(MediaCodecInfo codec:new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()){
+            if(!codec.isEncoder())continue;
+            try{
+                MediaCodecInfo.CodecCapabilities caps=codec.getCapabilitiesForType("video/avc");
+                for(int color:caps.colorFormats)if(color==MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface){
+                    encoders.add(caps.getVideoCapabilities());break;
+                }
+            }catch(IllegalArgumentException ignored){}
+        }
+        TreeSet<Integer> rates=new TreeSet<>(Collections.reverseOrder());
+        Collections.addAll(rates,30,25,24,20,15);
+        if(ranges!=null)for(Range<Integer> r:ranges){rates.add(r.getUpper());rates.add(r.getLower());}
+        ArrayList<Profile> supported=new ArrayList<>();
+        ArrayList<int[]> dimensions=new ArrayList<>();
+        for(Size size:sizes){
+            long minimum;
+            try{minimum=map.getOutputMinFrameDuration(MediaRecorder.class,size);}
+            catch(IllegalArgumentException ignored){continue;}
+            for(int fps:rates){
+                Range<Integer> ae=range(ranges,fps,minimum);
+                if(ae==null)continue;
+                int bits=bitrate(encoders,size,fps);
+                if(bits<=0)continue;
+                dimensions.add(new int[]{size.getWidth(),size.getHeight()});
+                supported.add(new Profile(size,fps,bits,ae));
+            }
+        }
+        if(supported.isEmpty())throw new IllegalArgumentException("No compatible H.264 size and frame rate");
+        int[] preferred=Policy.size(dimensions.toArray(new int[0][]),quality);
+        ArrayList<Profile> options=new ArrayList<>();
+        Profile smaller=null;
+        for(Profile profile:supported){
+            if(profile.w==preferred[0]&&profile.h==preferred[1]){
+                if(options.isEmpty()||options.size()==1&&profile.rate<options.get(0).rate)options.add(profile);
+            }else if((long)profile.w*profile.h<(long)preferred[0]*preferred[1]
+                    &&(smaller==null||profile.w*profile.h>smaller.w*smaller.h))smaller=profile;
+        }
+        if(smaller!=null)options.add(smaller);
+        return options;
+    }
+    static int orientation(Context context,CameraCharacteristics ch){
+        Integer sensor=ch.get(CameraCharacteristics.SENSOR_ORIENTATION);
+        Integer facing=ch.get(CameraCharacteristics.LENS_FACING);
+        android.view.WindowManager wm=(android.view.WindowManager)context.getSystemService(Context.WINDOW_SERVICE);
+        int display=wm.getDefaultDisplay().getRotation()*90;
+        return Policy.orientation(sensor==null?0:sensor,display,facing!=null&&facing==CameraCharacteristics.LENS_FACING_FRONT);
     }
 }

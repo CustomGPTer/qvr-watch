@@ -15,16 +15,48 @@ public final class Ui {
     public static int dp(Context c,int x) { return (int)(x*c.getResources().getDisplayMetrics().density+.5f); }
     public static LinearLayout screen(Activity a,String title, boolean watch) {
         a.getWindow().setStatusBarColor(BG); a.getWindow().setNavigationBarColor(BG);
-        a.getWindow().getDecorView().setSystemUiVisibility(0);
+        if(Build.VERSION.SDK_INT>=30) a.getWindow().setDecorFitsSystemWindows(false);
+        else a.getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                |View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
         a.getWindow().setBackgroundDrawableResource(android.R.color.black);
         ScrollView sc=new ScrollView(a);sc.setBackgroundColor(BG);sc.setFillViewport(true);
         LinearLayout root=new LinearLayout(a);root.setOrientation(1);
-        int side=watch&&a.getResources().getConfiguration().isScreenRound()?28:watch?12:24;
-        root.setPadding(dp(a,side),dp(a,watch?24:28),dp(a,side),dp(a,watch?32:24));sc.addView(root);
+        int side=dp(a,watch?10:24);
+        root.setPadding(side,dp(a,watch?10:28),side,dp(a,watch?12:24));
+        sc.addView(root);
+        sc.setOnApplyWindowInsetsListener((v,insets)->{
+            int l,t,r,b;
+            if(Build.VERSION.SDK_INT>=30){
+                android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()
+                        |WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
+                l=i.left;t=i.top;r=i.right;b=i.bottom;
+            } else {
+                l=insets.getSystemWindowInsetLeft();t=insets.getSystemWindowInsetTop();
+                r=insets.getSystemWindowInsetRight();b=insets.getSystemWindowInsetBottom();
+                DisplayCutout cut=insets.getDisplayCutout();
+                if(cut!=null){
+                    l=Math.max(l,cut.getSafeInsetLeft());t=Math.max(t,cut.getSafeInsetTop());
+                    r=Math.max(r,cut.getSafeInsetRight());b=Math.max(b,cut.getSafeInsetBottom());
+                }
+            }
+            if(insets.isRound()||a.getResources().getConfiguration().isScreenRound()){
+                int margin=Policy.roundInset(Math.min(v.getWidth(),v.getHeight()));
+                l=Math.max(l,margin);r=Math.max(r,margin);
+                t=Math.max(t,margin);b=Math.max(b,margin);
+            }
+            v.setPadding(l,t,r,b);
+            return insets;
+        });
+        sc.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(r-l!=or-ol||b-t!=ob-ot)v.requestApplyInsets();
+        });
         a.setContentView(sc); TextView heading=text(a,title,watch?18:27);heading.setTypeface(null,Typeface.BOLD);root.addView(heading);return root;
     }
     public static TextView text(Context c,String t,int size) {
         TextView v=new TextView(c);v.setText(t);v.setTextColor(TEXT);v.setTextSize(size);v.setGravity(Gravity.CENTER);v.setPadding(0,dp(c,6),0,dp(c,6));return v;
+    }
+    public static void fitTimer(TextView t,int maxSize) {
+        t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(10,maxSize,1,android.util.TypedValue.COMPLEX_UNIT_SP);
     }
     public static GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d; }
     public static Button button(Context c,LinearLayout parent,String t,View.OnClickListener action) {

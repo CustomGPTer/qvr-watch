@@ -29,20 +29,30 @@ Use a full Android 10+ watch with camera(s), Bluetooth Classic RFCOMM and a vide
 15. Verify 10% battery start refusal and stop/save threshold, including while charging, without deliberately exhausting the watch.
 16. Reboot/force-stop: verify enabling Phone control again is necessary and no recording silently starts. Verify recovery/discard of an interrupted pending file and removal of any orphan MediaStore pending entries.
 
+## Additional checks for 1.0.2-beta2
+
+17. On both round and rectangular screens, use the largest supported font. Check top and bottom controls, cutouts, gesture and three-button navigation, and Settings after rotation.
+18. Start with sound off and no microphone permission. Confirm no microphone prompt appears until enabling sound. Deny it, switch sound off and record again.
+19. Leave Recordings open during remote Stop. Check automatic refresh, manual refresh, scrolling and resume after playback. Verify pending files can be retried. Use only expendable footage when confirming discard.
+20. Rotate each supported lens through all supported display angles. Compare the displayed profile to exported metadata and play the video on another device. Verify supported fallback when a recorder profile fails.
+21. Start on one paired watch and select a second before the first connects. Verify name and address, stale dialog rejection and absence of unintended commands. Reconnect to the same watch and verify stale controls are invalidated.
+22. Stop during startup, during an automatic transition and during normal capture, from both devices. Confirm the result beside the timer. Confirm smooth timer increments, the storage or battery failure reason at rollover and removal of the local notification when recording is blocked.
+23. Disable phone control from the notification and inside the app while recording. Both must leave capture running until Stop.
+
 ## Optional instrumentation smoke tests
 
-Build using tools/build_validation.py after tools/build.py. These tests cover production Settings defaults/Android JSON validation and launch-screen text. They do not start recording or pair devices. Run on a test device with the corresponding target app installed and idle. adb is not included in this bundle; use your Android device tools.
+Run tools/build_validation.py after tools/build.py. Sign both validation APKs with the same development key as the corresponding test targets. Use the signing procedure in BUILD_AND_SIGN.md with paths build/validation-watch/aligned.apk and build/validation-control/aligned.apk. Name the signed outputs validation-watch.apk and validation-control.apk. Use Android platform-tools adb with the intended device selected. Start with the applications idle.
 
-Watch:
+On the watch run
 
-    adb install -r release/QVR_Watch_1_0_0_beta1.apk
-    adb install -r verification/QVR_watch_Validation.apk
+    adb install -r watch.apk
+    adb install -r validation-watch.apk
     adb shell am instrument -w uk.co.qvr.validation.watch/uk.co.qvr.validation.Smoke
 
-Phone:
+On the phone run
 
-    adb install -r release/QVR_Watch_Control_1_0_0_beta1.apk
-    adb install -r verification/QVR_control_Validation.apk
+    adb install -r control.apk
+    adb install -r validation-control.apk
     adb shell am instrument -w uk.co.qvr.validation.control/uk.co.qvr.validation.Smoke
 
-No on-device PASS is claimed by merely building the validation APKs. Retain actual instrumentation output and acceptance notes alongside the app versions if testing is performed later.
+Smoke tests check settings, JSON and launch text. They do not start the camera or connect over Bluetooth. Save actual output with the device model and build information.
