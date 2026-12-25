@@ -15,15 +15,15 @@ public final class SettingsForm {
     public SettingsForm(Context c,Settings s,JSONArray cams) {
         base=s;cameras=cams;view=new LinearLayout(c);view.setOrientation(1);view.setPadding(Ui.dp(c,12),0,Ui.dp(c,12),Ui.dp(c,12));
         String[] names=new String[Math.max(1,cams.length())];int index=0;
-        for(int i=0;i<cams.length();i++){JSONObject j=cams.optJSONObject(i);names[i]=j.optString("label","Camera "+(i+1));if(j.optString("id").equals(s.camera))index=i;}
-        if(cams.length()==0)names[0]="No camera available";
-        camera=spinner(c,"Camera",names,index);camera.setEnabled(cams.length()>1);
-        quality=spinner(c,"Video quality",new String[]{"Low (up to 480p)","Medium (up to 720p)","High (up to 1080p)"},s.quality);
+        for(int i=0;i<cams.length();i++){JSONObject j=cams.optJSONObject(i);names[i]=Str.show(j.optString("label","Camera "+(i+1)));if(j.optString("id").equals(s.camera))index=i;}
+        if(cams.length()==0)names[0]=Str.t(R.string.no_camera_available);
+        camera=spinner(c,Str.t(R.string.camera),names,index);camera.setEnabled(cams.length()>1);
+        quality=spinner(c,Str.t(R.string.video_quality),new String[]{Str.t(R.string.low_up_to_480p),Str.t(R.string.medium_up_to_720p),Str.t(R.string.high_up_to_1080p)},s.quality);
         int d=0;for(int i=0;i<Policy.MINUTES.length;i++)if(Policy.MINUTES[i]==s.minutes)d=i;
-        duration=spinner(c,"Duration per file",new String[]{"Unlimited","1 minute","5 minutes","15 minutes","30 minutes","60 minutes"},d);
-        audio=new Switch(c);audio.setText("Record sound");audio.setTextColor(Ui.TEXT);audio.setChecked(s.audio);audio.setMinHeight(Ui.dp(c,48));view.addView(audio);
-        segments=new Switch(c);segments.setText("Start next file at time limit");segments.setTextColor(Ui.TEXT);segments.setChecked(s.segments);segments.setMinHeight(Ui.dp(c,48));view.addView(segments);
-        Ui.note(c,view,"Quality uses a supported camera size. Stops at 10% battery or about 250 MB free. Unlimited has no time-based rollover.");
+        duration=spinner(c,Str.t(R.string.duration_per_file),new String[]{Str.t(R.string.unlimited),Str.q(R.plurals.minutes,1,1),Str.q(R.plurals.minutes,5,5),Str.q(R.plurals.minutes,15,15),Str.q(R.plurals.minutes,30,30),Str.q(R.plurals.minutes,60,60)},d);
+        audio=new Switch(c);audio.setText(Str.t(R.string.record_sound));audio.setTextColor(Ui.TEXT);audio.setChecked(s.audio);audio.setMinHeight(Ui.dp(c,48));view.addView(audio);
+        segments=new Switch(c);segments.setText(Str.t(R.string.start_next_file_at_time));segments.setTextColor(Ui.TEXT);segments.setChecked(s.segments);segments.setMinHeight(Ui.dp(c,48));view.addView(segments);
+        Ui.note(c,view,Str.t(R.string.quality_uses_a_supported_camera));
     }
     private Spinner spinner(Context c,String title,String[] items,int selected) {
         view.addView(Ui.text(c,title,14));Spinner sp=new Spinner(c);ArrayAdapter<String> ad=new ArrayAdapter<String>(c,android.R.layout.simple_spinner_item,items);ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);sp.setAdapter(ad);sp.setSelection(Math.max(0,Math.min(items.length-1,selected)));sp.setMinimumHeight(Ui.dp(c,48));view.addView(sp,new LinearLayout.LayoutParams(-1,-2));return sp;

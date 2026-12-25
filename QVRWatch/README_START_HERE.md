@@ -1,6 +1,6 @@
-# QVR Watch and QVR Watch Control 1.0.2-beta2
+# QVR Watch and QVR Watch Control 1.0.3-beta3
 
-These offline apps use Android 10 or later (minimum 29, target 37, version code 3).
+These offline apps use Android 10 or later (minimum 29, target 37, version code 4).
 The original QVR app has a separate package. Install the matching pair for recording-session checks and final save results.
 
 | App | Device | Android package |

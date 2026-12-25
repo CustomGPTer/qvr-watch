@@ -1,6 +1,6 @@
-# QVR Watch and QVR Watch Control 1.0.2-beta2
+# QVR Watch and QVR Watch Control 1.0.3-beta3
 
-Both modules use version code 3, minimum API 29 and target API 37. The build compiles against API 36. The source bundle contains neither signing material nor a toolchain. No Gradle installation is required.
+Both modules use version code 4, minimum API 29 and target API 37. The build compiles against API 36. The source bundle contains neither signing material nor a toolchain. No Gradle installation is required.
 
 ## Prepare the host
 
@@ -33,12 +33,12 @@ Use a private keystore outside this tree. Android requires the existing signing 
     for module in watch control
     do
       java -jar "$BT/lib/apksigner.jar" sign --ks "$KEYSTORE" --ks-key-alias "$ALIAS" \
-        --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
+        --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true \
         --v4-signing-enabled false --out "$module.apk" "build/$module/aligned.apk"
       java -jar "$BT/lib/apksigner.jar" verify --verbose --print-certs "$module.apk"
     done
 
-For the original release identity, use the following command with the two signed files in watch, controller order. It verifies the expected certificate fingerprint, v3 signature (releases carry v2 and v3), alignment and equality of application entries against the current unsigned builds.
+For the original release identity, use the following command with the two signed files in watch, controller order. It verifies the expected certificate fingerprint, v3 signature, alignment and equality of application entries against the current unsigned builds.
 
     python3 tools/test.py --signed watch.apk control.apk
 

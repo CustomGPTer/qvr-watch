@@ -52,6 +52,7 @@ QVR Watch records with a full Android watch's camera, and QVR Watch Control star
 
 - **Saved on the watch:** Ordinary video files in Movies/QVR Watch.
 - **Play or delete:** From the recordings list, with a confirmation before deleting. A video that couldn't be finished can be retried.
+- **Eight languages:** English, French, Spanish, German, Portuguese (Brazil), Russian, Hindi and Simplified Chinese. It follows your phone, or pick one in Language on the first screen of each app.
 
 > **Please read before you download:** Some uses of QVR Watch can break the law. [What the law says](https://torusapps.com/law/#qvr-watch).
 

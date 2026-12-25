@@ -2,6 +2,7 @@
 // QVR Watch – Copyright (C) 2026 Jonathan Jackson – torusapps.com
 // Forks must keep the torusapps.com credit. See NOTICE.
 package uk.co.qvr.watchcontrol;
+import uk.co.qvr.link.Str;
 import android.app.*;
 import android.bluetooth.*;
 import android.content.*;
@@ -63,8 +64,8 @@ public final class LinkService extends Service {
             &&active(generation,address,socket);
     }
     public void onCreate(){
-        super.onCreate();alive=true;instance=this;
-        NotificationChannel channel=new NotificationChannel("link","Watch connection",NotificationManager.IMPORTANCE_LOW);
+        super.onCreate();Str.init(this,"control");alive=true;instance=this;
+        NotificationChannel channel=new NotificationChannel("link",Str.show("Watch connection"),NotificationManager.IMPORTANCE_LOW);
         channel.setSound(null,null);channel.enableVibration(false);
         ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(channel);
     }
@@ -85,9 +86,9 @@ public final class LinkService extends Service {
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent disconnect=PendingIntent.getService(this,1,new Intent(this,LinkService.class).putExtra("disconnect",true),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this,"link").setSmallIcon(uk.co.qvr.watchcontrol.R.drawable.ic_record)
-            .setContentTitle("QVR Watch Control").setContentText(message).setContentIntent(open)
+            .setContentTitle("QVR Watch Control").setContentText(Str.show(message)).setContentIntent(open)
             .setOngoing(true).setDefaults(0).setOnlyAlertOnce(true)
-            .addAction(new Notification.Action.Builder(null,"Disconnect",disconnect).build()).build();
+            .addAction(new Notification.Action.Builder(null,Str.show("Disconnect"),disconnect).build()).build();
     }
     private void updateNotification(){
         handler.post(()->{if(alive&&instance==this)((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(2,notification());});

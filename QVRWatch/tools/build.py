@@ -14,8 +14,8 @@ JAVAC=[JAVA,"-m","jdk.compiler/com.sun.tools.javac.Main"]
 SDK=Path(ENV.get("ANDROID_HOME") or ENV.get("ANDROID_SDK_ROOT") or Path.home()/"Android/Sdk")
 BT=Path(ENV.get("BUILD_TOOLS", SDK/"build-tools/35.0.0"))
 PLATFORM=Path(ENV.get("ANDROID_JAR", SDK/"platforms/android-36/android.jar"))
-VERSION="1.0.2-beta2"
-CODE="3"
+VERSION="1.0.3-beta3"
+CODE="4"
 
 def prerequisites(signed=False):
     missing=[]
@@ -36,7 +36,8 @@ def build(module):
     if out.exists():shutil.rmtree(out)
     out.mkdir(parents=True);(out/'classes').mkdir();(out/'generated').mkdir()
     run(BT/'aapt2','compile','--dir',src/'res','-o',out/'res.zip')
-    run(BT/'aapt2','link','-o',out/'resources.apk','--manifest',src/'AndroidManifest.xml','-I',PLATFORM,'--java',out/'generated','--min-sdk-version','29','--target-sdk-version','37','--version-code',CODE,'--version-name',VERSION,out/'res.zip')
+    run(BT/'aapt2','compile','--dir',ROOT/'project/common/res','-o',out/'text.zip')
+    run(BT/'aapt2','link','-o',out/'resources.apk','--manifest',src/'AndroidManifest.xml','-I',PLATFORM,'--java',out/'generated','--min-sdk-version','29','--target-sdk-version','37','--version-code',CODE,'--version-name',VERSION,'--extra-packages','uk.co.qvr.link',out/'res.zip',out/'text.zip')
     sources=sorted((src/'src').rglob('*.java'))+sorted((ROOT/'project/common/src').rglob('*.java'))+sorted((out/'generated').rglob('*.java'))
     run(*JAVAC,'-source','8','-target','8','-encoding','UTF-8','-nowarn','-classpath',PLATFORM,'-d',out/'classes',*sources)
     with zipfile.ZipFile(out/'classes.jar','w') as archive:

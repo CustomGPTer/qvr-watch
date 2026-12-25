@@ -2,6 +2,7 @@
 // QVR Watch – Copyright (C) 2026 Jonathan Jackson – torusapps.com
 // Forks must keep the torusapps.com credit. See NOTICE.
 package uk.co.qvr.watch;
+import uk.co.qvr.link.Str;
 
 import android.Manifest;
 import android.app.*;
@@ -42,7 +43,7 @@ public final class WatchService extends Service {
     private final LinkedHashMap<String,String> replies=new LinkedHashMap<String,String>();
     public static JSONObject status() { try{return new JSONObject(snapshot);}catch(Exception e){return new JSONObject();} }
     public void onCreate() {
-        super.onCreate();snapshot="{}";instance=this;alive=true;
+        super.onCreate();Str.init(this,"watch");snapshot="{}";instance=this;alive=true;
         thread=new HandlerThread("QVR-watch");thread.start();work=new Handler(thread.getLooper());
         NotificationChannel ch=new NotificationChannel("watch","QVR Watch",NotificationManager.IMPORTANCE_LOW);ch.setSound(null,null);ch.enableVibration(false);((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(ch);
         settings=Settings.load(this);cameras=Cameras.list(this);
@@ -93,9 +94,9 @@ public final class WatchService extends Service {
         PendingIntent end=PendingIntent.getService(this,2,stop,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         Intent off=new Intent(this,WatchService.class).putExtra("action","disable_remote");
         PendingIntent disable=PendingIntent.getService(this,3,off,PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        Notification.Builder b=new Notification.Builder(this,"watch").setSmallIcon(uk.co.qvr.watch.R.drawable.ic_record).setContentTitle("QVR Watch").setContentText(recording?"Recording · "+Policy.elapsed(SystemClock.elapsedRealtime()-started):rotating?"Starting next clip":starting?"Starting recording":remote?"Phone control ready":message).setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).setDefaults(0).setVisibility(Notification.VISIBILITY_PUBLIC);
-        if(busy())b.addAction(new Notification.Action.Builder(null,"Stop",end).build());
-        if(remote)b.addAction(new Notification.Action.Builder(null,"Disable phone control",disable).build());return b.build();
+        Notification.Builder b=new Notification.Builder(this,"watch").setSmallIcon(uk.co.qvr.watch.R.drawable.ic_record).setContentTitle("QVR Watch").setContentText(Str.show(recording?"Recording · "+Policy.elapsed(SystemClock.elapsedRealtime()-started):rotating?"Starting next clip":starting?"Starting recording":remote?"Phone control ready":message)).setContentIntent(pi).setOngoing(true).setOnlyAlertOnce(true).setDefaults(0).setVisibility(Notification.VISIBILITY_PUBLIC);
+        if(busy())b.addAction(new Notification.Action.Builder(null,Str.show("Stop"),end).build());
+        if(remote)b.addAction(new Notification.Action.Builder(null,Str.show("Disable phone control"),disable).build());return b.build();
     }
     private void publish() {
         battery=battery();try{free=Files.free();}catch(Exception e){free=0;}

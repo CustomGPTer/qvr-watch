@@ -2,6 +2,8 @@
 // QVR Watch – Copyright (C) 2026 Jonathan Jackson – torusapps.com
 // Forks must keep the torusapps.com credit. See NOTICE.
 package uk.co.qvr.watch;
+import uk.co.qvr.link.R;
+import uk.co.qvr.link.Str;
 import android.app.*;
 import android.content.*;
 import android.os.*;
@@ -23,10 +25,11 @@ public final class GalleryActivity extends Activity {
         if("pendingVideos".equals(key)||"captureClosed".equals(key))schedule();
     };
     private void schedule(){if(visible){main.removeCallbacks(refresh);main.postDelayed(refresh,250);}}
+    @Override protected void attachBaseContext(Context base){super.attachBaseContext(base);Str.init(base,"watch");Str.apply(this);}
     protected void onCreate(Bundle b){
-        super.onCreate(b);root=Ui.screen(this,"Recordings",true);scroll=(ScrollView)root.getParent();
+        super.onCreate(b);root=Ui.screen(this,Str.t(R.string.recordings),true);scroll=(ScrollView)root.getParent();
         Ui.note(this,root,"Movies / QVR Watch");
-        Ui.button(this,root,"Refresh",v->render());
+        Ui.button(this,root,Str.t(R.string.refresh),v->render());
     }
     protected void onResume(){
         super.onResume();visible=true;
@@ -54,29 +57,29 @@ public final class GalleryActivity extends Activity {
                     int y=scroll.getScrollY();
                     root.removeViews(3,root.getChildCount()-3);
                     for(android.net.Uri uri:pending){
-                        Ui.button(this,root,"Retry recovery · "+uri.getLastPathSegment(),v->retry(uri,false));
-                        Ui.button(this,root,"Discard pending file · "+uri.getLastPathSegment(),v->
-                            new AlertDialog.Builder(this).setTitle("Discard pending recording?")
-                            .setMessage("This permanently deletes the unfinished video. Try recovery first.")
-                            .setNegativeButton("Cancel",null).setPositiveButton("Discard",(d,n)->retry(uri,true)).show());
+                        Ui.button(this,root,Str.f(R.string.retry_recovery,uri.getLastPathSegment()),v->retry(uri,false));
+                        Ui.button(this,root,Str.f(R.string.discard_pending_file,uri.getLastPathSegment()),v->
+                            new AlertDialog.Builder(this).setTitle(Str.t(R.string.discard_pending_recording))
+                            .setMessage(Str.t(R.string.this_permanently_deletes_the_unfinished))
+                            .setNegativeButton(Str.t(R.string.cancel),null).setPositiveButton(Str.t(R.string.discard),(d,n)->retry(uri,true)).show());
                     }
-                    if(entries.isEmpty())Ui.note(this,root,"No saved recordings yet");
+                    if(entries.isEmpty())Ui.note(this,root,Str.t(R.string.no_saved_recordings_yet));
                     for(Files.Entry e:entries){
-                        String time=e.duration<0?"Duration unknown":Policy.elapsed(e.duration);
-                        String label=e.name+"\n"+time+" · "+String.format(Locale.UK,"%.1f MB",e.size/1048576.0);
-                        Ui.button(this,root,label,v->new AlertDialog.Builder(this).setTitle("Recording").setItems(new String[]{"Play","Delete"},(d,n)->{if(n==0)play(e);else remove(e);}).setNegativeButton("Cancel",null).show());
+                        String time=e.duration<0?Str.t(R.string.duration_unknown):Policy.elapsed(e.duration);
+                        String label=e.name+"\n"+time+" · "+Str.f(R.string.mb,Str.number("%.1f",e.size/1048576.0));
+                        Ui.button(this,root,label,v->new AlertDialog.Builder(this).setTitle(Str.t(R.string.recording)).setItems(new String[]{Str.t(R.string.play),Str.t(R.string.delete)},(d,n)->{if(n==0)play(e);else remove(e);}).setNegativeButton(Str.t(R.string.cancel),null).show());
                     }
                     scroll.post(()->{if(visible&&request==revision)scroll.scrollTo(0,y);});
                 });
-            }catch(Exception e){runOnUiThread(()->{if(visible&&request==revision)Ui.toast(this,"Cannot list recordings: "+e.getMessage());});}
+            }catch(Exception e){runOnUiThread(()->{if(visible&&request==revision)Ui.toast(this,Str.show("Cannot list recordings: "+e.getMessage()));});}
         });
     }
     private void retry(android.net.Uri uri,boolean discard){
         loader.execute(()->{
             String message=Files.recover(this,uri,discard);
-            runOnUiThread(()->{if(visible){Ui.toast(this,message);render();}});
+            runOnUiThread(()->{if(visible){Ui.toast(this,Str.show(message));render();}});
         });
     }
-    private void play(Files.Entry e){try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(e.uri,"video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(ActivityNotFoundException x){Ui.toast(this,"Install a video player to play this recording");}}
-    private void remove(Files.Entry e){new AlertDialog.Builder(this).setTitle("Delete recording?").setMessage(e.name+"\nThis permanently deletes the video.").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,n)->{try{int deleted=getContentResolver().delete(e.uri,null,null);if(deleted==0)Ui.toast(this,"Recording no longer exists");render();}catch(Exception x){Ui.toast(this,"Cannot delete: "+x.getMessage());}}).show();}
+    private void play(Files.Entry e){try{Intent i=new Intent(Intent.ACTION_VIEW).setDataAndType(e.uri,"video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(ActivityNotFoundException x){Ui.toast(this,Str.t(R.string.install_a_video_player_to));}}
+    private void remove(Files.Entry e){new AlertDialog.Builder(this).setTitle(Str.t(R.string.delete_recording)).setMessage(e.name+"\n"+Str.t(R.string.this_permanently_deletes_the_video)).setNegativeButton(Str.t(R.string.cancel),null).setPositiveButton(Str.t(R.string.delete),(d,n)->{try{int deleted=getContentResolver().delete(e.uri,null,null);if(deleted==0)Ui.toast(this,Str.t(R.string.recording_no_longer_exists));render();}catch(Exception x){Ui.toast(this,Str.show("Cannot delete: "+x.getMessage()));}}).show();}
 }
