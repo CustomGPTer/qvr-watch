@@ -11,9 +11,14 @@ import org.json.*;
 import java.util.*;
 import uk.co.qvr.link.*;
 final class Cameras {
-    static JSONArray list(Context c) {
+    static JSONArray list(Context c) { return list(c,new boolean[1]); }
+    /** One camera that cannot be read does not hide the others. whole[0] is true only if every camera was read. */
+    static JSONArray list(Context c,boolean[] whole) {
         JSONArray a=new JSONArray();CameraManager m=(CameraManager)c.getSystemService(Context.CAMERA_SERVICE);
-        try { for(String id:m.getCameraIdList()) {
+        String[] ids;whole[0]=false;
+        try{ids=m.getCameraIdList();}catch(Exception e){return a;}
+        whole[0]=true;
+        for(String id:ids)try{
             if(a.length()==2)break;
             CameraCharacteristics ch=m.getCameraCharacteristics(id);
             StreamConfigurationMap map=ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
@@ -21,10 +26,21 @@ final class Cameras {
             Integer facing=ch.get(CameraCharacteristics.LENS_FACING);
             String where=facing!=null&&facing==CameraCharacteristics.LENS_FACING_FRONT?"front":facing!=null&&facing==CameraCharacteristics.LENS_FACING_BACK?"outward":"camera";
             JSONObject j=new JSONObject();j.put("id",id).put("label","Camera "+(a.length()+1)+" ("+where+")");a.put(j);
-        }}catch(Exception ignored){}
+        }catch(Exception e){whole[0]=false;}
         return a;
     }
+    /** Looks again, keeping the cameras already known if some cannot be read just now. */
+    static JSONArray newer(Context c,JSONArray known){
+        boolean[] whole=new boolean[1];JSONArray now=list(c,whole);
+        return whole[0]||now.length()>known.length()?now:known;
+    }
     static boolean contains(JSONArray a,String id) { for(int i=0;i<a.length();i++)if(a.optJSONObject(i).optString("id").equals(id))return true;return false; }
+    /** Picks the first camera when the chosen one is really gone. A camera that is only busy keeps its place. */
+    static void choose(Context c,JSONArray a,boolean whole,Settings s){
+        if(s.damaged||!whole||a.length()==0||contains(a,s.camera))return;
+        String before=s.camera;s.camera=a.optJSONObject(0).optString("id");s.revision++;
+        if(!s.save(c)){s.camera=before;s.revision--;}
+    }
     static final class Profile {
         final int w,h,rate,bitrate;
         final Range<Integer> range;

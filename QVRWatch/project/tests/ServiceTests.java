@@ -51,6 +51,7 @@ public final class ServiceTests {
         check(Files.recoverable(s).isEmpty(),"Active capture not recoverable");
         check(invoke(s,"stopRecording","",false)==Policy.Result.CANCELLED,"Local startup cancel");
         check(s.resolver.deleted==1&&s.resolver.published==0,"Only abandoned startup removed");
+        MediaMetadataRetriever.value=null;
         check(s.stopped,"Unarmed service retires");
         s=capture(false);
         JSONObject ack=remoteStop(s,"clip1");
@@ -67,10 +68,11 @@ public final class ServiceTests {
         MediaMetadataRetriever.value="0";
         Files.recover(s);
         check(Files.needsRecovery(s,pending)&&s.resolver.deleted==0,"Invalid duration requires explicit discard");
+        MediaMetadataRetriever.value="14000";
         Uri another=Files.create(s);
         check(!Files.recoverable(s).contains(another),"New capture remains protected");
-        check(Files.finish(s,another,true,true),"Recoverable video does not prevent new saves");
-        MediaMetadataRetriever.value="14000";Files.recover(s);
+        check(Files.finish(s,another,true),"Recoverable video does not prevent new saves");
+        Files.recover(s);
         check(!Files.needsRecovery(s,pending)&&s.resolver.published==2,"Successful retry publishes pending video");
         s=capture(true);invoke(s,"stopRecording","Time limit reached",true);
         check(!s.stopped&&WatchService.status().getBoolean("starting"),"Continuous busy state between clips");
@@ -114,7 +116,115 @@ public final class ServiceTests {
         writer.shutdown();writer.awaitTermination(2,TimeUnit.SECONDS);
         check(a.out.size()==0&&b.out.toString("UTF-8").contains("start"),"Only B received Start");
     }
+    static LinkService linked(String message)throws Exception{
+        LinkService link=new LinkService();LinkService.instance=link;link.manager=new BluetoothManager();
+        link.getSharedPreferences("control",0).edit().putString("watch","B").apply();
+        BluetoothSocket b=new BluetoothSocket(new BluetoothDevice("B"));b.connect();
+        set(link,"alive",true);set(link,"socket",b);set(link,"address","B");set(link,"identity","one");set(link,"connected",true);
+        set(link,"message",message);set(link,"pending","r");set(link,"lastResult","Sending…");set(link,"pendingSince",-5000L);
+        return link;
+    }
+    static Object get(Object o,String n)throws Exception{return field(o,n).get(o);}
+    /** One case for each fault put right in 1.0.4-beta4. */
+    static void corrections()throws Exception{
+        MediaMetadataRetriever.value="14000";
+        // A disconnect during a status update.
+        final WatchService busy=capture(true);
+        final BluetoothSocket on=new BluetoothSocket(new BluetoothDevice("A"));on.connect();
+        final java.util.concurrent.atomic.AtomicBoolean go=new java.util.concurrent.atomic.AtomicBoolean(true);
+        final Field peer=field(busy,"peer");
+        Thread toggle=new Thread(()->{try{while(go.get()){peer.set(busy,on);peer.set(busy,null);}}catch(Exception e){throw new RuntimeException(e);}});
+        toggle.start();
+        try{for(int i=0;i<60000;i++)invoke(busy,"publish");}finally{go.set(false);toggle.join();}
+        check(true,"Losing the phone during a status update is harmless");
+        invoke(busy,"stopRecording","",false);
+        // Damaged settings.
+        WatchService s=new WatchService();
+        check(Settings.load(s).audio&&!Settings.load(s).damaged,"A new install keeps the defaults");
+        for(String stored:new String[]{"{\"audio\":false,\"minutes\":1","{}","","{\"camera\":\"0\",\"quality\":1,\"minutes\":0,\"segments\":false,\"revision\":2}",
+                "{\"camera\":\"0\",\"quality\":999,\"minutes\":-1,\"audio\":true,\"segments\":false,\"revision\":2}",
+                "{\"camera\":\"0\",\"quality\":1,\"minutes\":\"0\",\"audio\":\"true\",\"segments\":false,\"revision\":2}"}){
+            s.getSharedPreferences("watch",0).edit().putString("settings",stored).apply();
+            Settings damaged=Settings.load(s);
+            check(damaged.damaged&&!damaged.audio&&damaged.validate().isEmpty(),"Damaged settings stay silent: "+stored);
+            check(stored.contains("\"minutes\":0,")||damaged.minutes>0,"Damaged settings keep a time limit: "+stored);
+        }
+        Settings good=new Settings();good.camera="1";good.audio=false;good.minutes=5;good.revision=7;
+        check(good.save(s)&&Settings.load(s).json().toString().equals(good.json().toString()),"Saved settings read back unchanged");
+        s.memory.full=true;Settings refused=new Settings(good.json());refused.audio=true;
+        check(!refused.save(s)&&!Settings.load(s).audio,"A refused write is reported and leaves the old settings");s.memory.full=false;
+        s=capture(false);Settings broken=new Settings();broken.damaged=true;set(s,"settings",broken);
+        invoke(s,"beginClip");
+        check(!WatchService.status().getBoolean("starting")&&WatchService.status().getString("message").equals(Settings.DAMAGED),"Nothing records on damaged settings");
+        // An empty clip after a clean stop.
+        MediaMetadataRetriever.value="0";s=capture(true);JSONObject ack=remoteStop(s,"clip1");
+        check(!ack.getBoolean("ok")&&ack.getString("result").equals("PENDING")&&s.resolver.published==0,"A clip with no length is never reported as saved");
+        // Its recovery reaches both screens, and only for that clip.
+        final Uri empty=Files.recoverable(s).get(0);MediaMetadataRetriever.value="14000";
+        Handler work=new Handler(){public boolean post(Runnable r){r.run();return true;}};set(s,"work",work);
+        WatchService.settled(Uri.parse("content://video/other"),"Saved");
+        check(WatchService.status().getString("result").equals("PENDING"),"Recovering another clip leaves this result alone");
+        WatchService.settled(empty,Files.recover(s,empty,false));
+        check(WatchService.status().getString("result").equals("SAVED")&&WatchService.status().getString("message").equals("Saved"),"Recovered clip is shown as saved");
+        // A timed clip that cannot be finished: kept, and the recording goes on.
+        MediaMetadataRetriever.value="0";s=capture(true);invoke(s,"stopRecording","Time limit reached",true);
+        check(WatchService.status().getBoolean("starting")&&WatchService.status().getString("message").equals("Pending recovery · starting next clip"),"An unfinished timed clip does not end the recording");
+        check(Files.recoverable(s).size()==1&&s.resolver.deleted==0&&s.resolver.published==0,"The unfinished clip is kept");
+        MediaMetadataRetriever.value="14000";set(s,"rotating",false);set(s,"recording",true);set(s,"uri",Files.create(s));set(s,"recorder",new MediaRecorder());invoke(s,"stopRecording","",false);
+        check(WatchService.status().getString("result").equals("SAVED")&&WatchService.status().getString("message").endsWith("open Recordings"),"The last result still points to the unfinished clip");
+        // Recorder cleanup.
+        s=capture(true);MediaRecorder.released=0;
+        set(s,"recorder",new MediaRecorder(){public void stop(){throw new IllegalStateException();}public void reset(){throw new IllegalStateException();}});
+        invoke(s,"stopRecording","",false);check(MediaRecorder.released==1,"Recorder released once even when stop fails");
+        // An old clip being checked while a new one stops.
+        s=capture(true);s.resolver.fail=true;invoke(s,"stopRecording","",false);s.resolver.fail=false;
+        final Uri old=Files.recoverable(s).get(0);final CountDownLatch in=new CountDownLatch(1),out=new CountDownLatch(1);
+        final int used=s.resolver.serial;
+        s.resolver=new android.content.ContentResolver(){
+            {serial=used;}
+            public android.database.Cursor query(Uri u,String[] c,String w,String[] g,String o){
+                if(u.equals(old)){in.countDown();try{out.await();}catch(InterruptedException e){throw new RuntimeException(e);}}
+                return super.query(u,c,w,g,o);
+            }
+        };
+        final WatchService slow=s;set(s,"uri",Files.create(s));set(s,"recording",true);set(s,"recorder",new MediaRecorder());
+        final String[] first={null};Thread checking=new Thread(()->first[0]=Files.recover(slow,old,false));checking.start();
+        check(in.await(2,TimeUnit.SECONDS),"Old clip being checked");
+        check(Files.recover(s,old,false).startsWith("Recording changed"),"The same clip is not recovered twice at once");
+        Thread stopping=new Thread(()->{try{invoke(slow,"stopRecording","",false);}catch(Exception e){throw new RuntimeException(e);}});stopping.start();stopping.join(3000);
+        check(!stopping.isAlive()&&WatchService.status().getString("result").equals("SAVED"),"New clip saves without waiting for the old one");
+        out.countDown();checking.join(3000);check("Saved".equals(first[0])&&s.resolver.published==2,"Old clip then saved once");
+        // A Stop while the camera holds the worker.
+        s=capture(false);invoke(s,"publish");int token=(Integer)get(s,"generation");invoke(s,"abandon",token,"Cancelled before recording started");
+        check(WatchService.status().getBoolean("stopping")&&WatchService.status().getString("message").startsWith("Cancelled"),"Stop is shown while the camera is stuck");
+        check(invoke(s,"stopRecording","",false)==Policy.Result.CANCELLED&&!WatchService.status().getBoolean("stopping"),"Late camera return is cleared up");
+        // A replaced phone.
+        s=capture(true);BluetoothSocket before=new BluetoothSocket(new BluetoothDevice("A"));before.connect();
+        set(s,"peer",before);set(s,"peerAddress","A");set(s,"remote",true);s.getSharedPreferences("watch",0).edit().putString("phone","B").apply();
+        invoke(s,"publish");ExecutorService writer=(ExecutorService)get(s,"writer");writer.shutdown();writer.awaitTermination(2,TimeUnit.SECONDS);
+        check(before.out.size()==0&&before.closed,"A replaced phone gets no more status");
+        invoke(s,"stopRecording","",false);
+        // Bad status from the watch.
+        String cameras="\"cameras\":[{\"id\":\"0\",\"label\":\"Camera 1 (front)\"}]",rest="\"recording\":false,\"starting\":false,\"elapsed\":0,\"battery\":50,\"free\":1,\"message\":\"Ready\",\"settings\":"+new Settings().json();
+        check(Status.valid(new JSONObject("{"+rest+","+cameras+"}")),"Whole status accepted, including one from an older watch");
+        check(Status.valid(new JSONObject("{"+rest+",\"cameras\":[]}")),"A watch with no camera is still a whole status");
+        for(String bad:new String[]{"{"+rest+"}","{"+rest+",\"cameras\":[null]}","{"+rest+",\"cameras\":[{\"id\":0,\"label\":\"x\"}]}","{"+cameras+"}",
+                "{"+rest.replace("\"audio\":true","\"audio\":\"yes\"")+","+cameras+"}","{"+rest.replace("\"recording\":false,","")+","+cameras+"}"})
+            check(!Status.valid(new JSONObject(bad)),"Incomplete status refused: "+bad);
+        // Lost link wording.
+        LinkService link=linked("Connected");set(link,"confirmed","Saved · B");set(link,"lastSeen",9900L);
+        check(LinkService.view().device.equals("Saved · B"),"Device name kept apart from the wording");
+        ((Runnable)get(link,"check")).run();LinkService.ViewState view=LinkService.view();
+        check(!view.waiting&&!view.fresh&&!view.connection.equals("Connected")&&view.result.startsWith("No acknowledgement"),"Overdue reply never leaves Connected on screen");
+        link=linked("Connected");set(link,"connectedAt",-5000L);((Runnable)get(link,"check")).run();view=LinkService.view();
+        check(!view.waiting&&view.connection.startsWith("Watch status timed out")&&view.result.startsWith("No acknowledgement"),"Lost status never leaves Sending on screen");
+        // System messages.
+        check(Str.tidy("java.io.IOException: open failed at content://media/external/1 ENOSPC").equals("open failed at ENOSPC"),"Addresses and class names are left out");
+        check(Str.because(new RuntimeException("prepare failed")).equals(": prepare failed")&&Str.because(new RuntimeException()).isEmpty(),"A useful reason is kept");
+    }
     public static void main(String[] args)throws Exception{
-        watch();control();System.out.println("PASS: "+count+" compiled service and MediaStore checks with Android test doubles");
+        // Services under test keep a writer thread, so the result is given with an explicit exit.
+        try{watch();control();corrections();}catch(Throwable e){e.printStackTrace();System.exit(1);}
+        System.out.println("PASS: "+count+" compiled service and MediaStore checks with Android test doubles");System.exit(0);
     }
 }

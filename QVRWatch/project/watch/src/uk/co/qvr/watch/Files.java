@@ -15,8 +15,11 @@ final class Files {
     static final String FOLDER=Environment.DIRECTORY_MOVIES+"/QVR Watch/";
     static final Uri COLLECTION=MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
     static final class Entry { Uri uri;String name;long duration,size; }
-    // Serialise gallery recovery and capture. An open recorder must never be inspected or discarded.
+    // The lock covers only these two notes and the recovery list. Reading, saving and deleting videos happen outside it,
+    // so checking an old clip can never hold up the one being recorded. An open recorder is never inspected or discarded.
     private static Uri active;
+    private static boolean opening;
+    private static final Set<Uri> recovering=new HashSet<>();
     private static final String PENDING="pendingVideos";
     private static Set<String> pending(Context c){
         SharedPreferences prefs=c.getSharedPreferences("watch",0);
@@ -36,20 +39,29 @@ final class Files {
         }
         return result;
     }
-    static synchronized Uri create(Context c) throws IOException {
-        if(active!=null)throw new IOException("Previous recording is still closing");
-        ContentValues v=new ContentValues();v.put(MediaStore.Video.Media.DISPLAY_NAME,"QVR_"+new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.UK).format(new Date())+".mp4");
-        v.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");v.put(MediaStore.Video.Media.RELATIVE_PATH,FOLDER);v.put(MediaStore.Video.Media.IS_PENDING,1);
-        Uri u=c.getContentResolver().insert(COLLECTION,v);if(u==null)throw new IOException("Cannot create recording in Movies/QVR Watch");
-        Set<String> all=pending(c);all.add(u.toString());
-        if(!save(c,all)){
-            c.getContentResolver().delete(u,null,null);
-            throw new IOException("Cannot save recording recovery information");
+    static Uri create(Context c) throws IOException {
+        synchronized(Files.class){
+            if(active!=null||opening)throw new IOException("Previous recording is still closing");
+            opening=true;
         }
-        active=u;
-        return u;
+        try{
+            ContentValues v=new ContentValues();v.put(MediaStore.Video.Media.DISPLAY_NAME,"QVR_"+new SimpleDateFormat("yyyyMMdd_HHmmss_SSS",Locale.UK).format(new Date())+".mp4");
+            v.put(MediaStore.Video.Media.MIME_TYPE,"video/mp4");v.put(MediaStore.Video.Media.RELATIVE_PATH,FOLDER);v.put(MediaStore.Video.Media.IS_PENDING,1);
+            Uri u=c.getContentResolver().insert(COLLECTION,v);if(u==null)throw new IOException("Cannot create recording in Movies/QVR Watch");
+            boolean noted;
+            synchronized(Files.class){
+                Set<String> all=pending(c);all.add(u.toString());
+                noted=save(c,all);
+                if(noted)active=u;else forget(c,u);
+            }
+            if(!noted){
+                c.getContentResolver().delete(u,null,null);
+                throw new IOException("Cannot save recording recovery information");
+            }
+            return u;
+        }finally{synchronized(Files.class){opening=false;}}
     }
-    private static void forget(Context c,Uri u){
+    private static synchronized void forget(Context c,Uri u){
         Set<String> all=pending(c);all.remove(u.toString());save(c,all);
     }
     private static void publish(Context c,Uri u){
@@ -57,28 +69,41 @@ final class Files {
         if(c.getContentResolver().update(u,v,null,null)!=1)throw new IllegalStateException("Recording was not published");
         forget(c,u);
     }
-    static synchronized boolean finish(Context c,Uri u,boolean started,boolean cleanStop){
-        if(!u.equals(active))return false;
+    static boolean finish(Context c,Uri u,boolean started){
+        synchronized(Files.class){if(!u.equals(active))return false;}
         try{
             if(!started){
                 c.getContentResolver().delete(u,null,null);
                 forget(c,u);
                 return false;
             }
-            if(!cleanStop&&duration(c,u)<=0)return false;
+            // A recorder can stop without complaint and still leave nothing to play. Only a video with a length is saved.
+            // Anything else keeps its place in Recordings, where it can be tried again.
+            if(settledDuration(c,u)<=0)return false;
             publish(c,u);
             return true;
         }catch(Exception e){return false;}
         finally{
-            active=null;
+            synchronized(Files.class){active=null;}
             c.getSharedPreferences("watch",0).edit().putLong("captureClosed",SystemClock.elapsedRealtime()).apply();
         }
+    }
+    /** The file has only just been closed, so a length that cannot be read yet gets a few short tries. */
+    private static long settledDuration(Context c,Uri u){
+        long duration=duration(c,u);
+        for(int i=0;i<3&&duration<0;i++){
+            try{Thread.sleep(150);}catch(InterruptedException e){Thread.currentThread().interrupt();break;}
+            duration=duration(c,u);
+        }
+        return duration;
     }
     static synchronized boolean needsRecovery(Context c,Uri u){
         return u!=null&&pending(c).contains(u.toString());
     }
-    static synchronized String recover(Context c,Uri u,boolean discard){
-        if(u.equals(active)||!needsRecovery(c,u))return "Recording changed. Refresh the list.";
+    static String recover(Context c,Uri u,boolean discard){
+        synchronized(Files.class){
+            if(u.equals(active)||!needsRecovery(c,u)||!recovering.add(u))return "Recording changed. Refresh the list.";
+        }
         try{
             // An interrupted preference commit can leave a reference to an already published video.
             try(Cursor cur=c.getContentResolver().query(u,new String[]{MediaStore.Video.Media.IS_PENDING},null,null,null)){
@@ -97,19 +122,32 @@ final class Files {
             publish(c,u);
             return "Saved";
         }catch(Exception e){return "Pending recovery. Try again later.";}
+        finally{synchronized(Files.class){recovering.remove(u);}}
     }
     static void recover(Context c){
-        for(Uri u:recoverable(c))recover(c,u,false);
+        for(Uri u:recoverable(c))WatchService.settled(u,recover(c,u,false));
     }
-    static ArrayList<Entry> list(Context c) {
+    /** Throws when the list cannot be read, so a failure is never mistaken for having no recordings. */
+    static ArrayList<Entry> list(Context c,java.util.function.BooleanSupplier wanted) throws IOException {
         ArrayList<Entry> files=new ArrayList<Entry>();
         String[] columns={MediaStore.Video.Media._ID,MediaStore.Video.Media.DISPLAY_NAME,MediaStore.Video.Media.DURATION,MediaStore.Video.Media.SIZE};
         try(Cursor cursor=c.getContentResolver().query(COLLECTION,columns,MediaStore.Video.Media.RELATIVE_PATH+"=? AND "+MediaStore.Video.Media.IS_PENDING+"=0",new String[]{FOLDER},MediaStore.Video.Media.DATE_ADDED+" DESC")) {
-            if(cursor!=null)while(cursor.moveToNext()){Entry e=new Entry();e.uri=ContentUris.withAppendedId(COLLECTION,cursor.getLong(0));e.name=cursor.getString(1);e.duration=cursor.getLong(2);if(e.duration<=0)e.duration=duration(c,e.uri);e.size=cursor.getLong(3);files.add(e);}
+            if(cursor==null)throw new IOException("Cannot check recording. Try again later.");
+            while(wanted.getAsBoolean()&&cursor.moveToNext()){Entry e=new Entry();e.uri=ContentUris.withAppendedId(COLLECTION,cursor.getLong(0));e.name=cursor.getString(1);e.duration=cursor.getLong(2);if(e.duration<=0)e.duration=duration(c,e.uri);e.size=cursor.getLong(3);files.add(e);}
         }return files;
     }
     static long duration(Context c,Uri uri) {
-        MediaMetadataRetriever r=null;try{r=new MediaMetadataRetriever();r.setDataSource(c,uri);return Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));}catch(Exception ignored){return -1;}finally{try{if(r!=null)r.release();}catch(Exception ignored){}}
+        MediaMetadataRetriever r=null;ParcelFileDescriptor file=null;
+        try{
+            r=new MediaMetadataRetriever();
+            try{r.setDataSource(c,uri);}
+            catch(RuntimeException e){file=c.getContentResolver().openFileDescriptor(uri,"r");r.setDataSource(file.getFileDescriptor());}
+            return Long.parseLong(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
+        }catch(Exception ignored){return -1;}
+        finally{
+            try{if(r!=null)r.release();}catch(Exception ignored){}
+            try{if(file!=null)file.close();}catch(Exception ignored){}
+        }
     }
     static long free() { return new StatFs(Environment.getExternalStorageDirectory().getPath()).getAvailableBytes(); }
 }

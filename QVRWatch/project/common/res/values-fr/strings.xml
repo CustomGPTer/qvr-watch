@@ -18,6 +18,10 @@
     <string name="stop">Arrêter</string>
     <string name="phone_control_on">Contrôle téléphone : oui</string>
     <string name="phone_control_off">Contrôle téléphone : non</string>
+    <string name="phone_control_not_ready">Contrôle téléphone : pas prêt</string>
+    <string name="settings_damaged">Réglages endommagés. Ouvrez les Réglages, vérifiez-les et enregistrez.</string>
+    <string name="settings_not_saved">Impossible d’enregistrer les réglages. Réessayez.</string>
+    <string name="pair_in_device_settings">Ouvrez les paramètres de cet appareil et associez-le en Bluetooth.</string>
     <string name="battery">%1$s%% de batterie</string>
     <string name="mb_free">%1$s Mo libres</string>
     <string name="camera_2_unavailable_on_single">Caméra 2 indisponible sur les montres à une seule caméra</string>
@@ -191,9 +195,9 @@
     <string name="no_camera_available">Aucune caméra disponible</string>
     <string name="camera">Caméra</string>
     <string name="video_quality">Qualité vidéo</string>
-    <string name="low_up_to_480p">Basse (jusqu’à 480p)</string>
-    <string name="medium_up_to_720p">Moyenne (jusqu’à 720p)</string>
-    <string name="high_up_to_1080p">Haute (jusqu’à 1080p)</string>
+    <string name="quality_low">Basse (480p ou proche)</string>
+    <string name="quality_medium">Moyenne (720p ou proche)</string>
+    <string name="quality_high">Haute (1080p ou proche)</string>
     <string name="duration_per_file">Durée par fichier</string>
     <string name="unlimited">Illimité</string>
     <string name="record_sound">Enregistrer le son</string>

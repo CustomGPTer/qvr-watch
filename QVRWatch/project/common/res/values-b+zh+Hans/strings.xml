@@ -18,6 +18,10 @@
     <string name="stop">停止</string>
     <string name="phone_control_on">手机控制：开</string>
     <string name="phone_control_off">手机控制：关</string>
+    <string name="phone_control_not_ready">手机控制：未就绪</string>
+    <string name="settings_damaged">设置已损坏。请打开设置，检查后保存。</string>
+    <string name="settings_not_saved">无法保存设置。请重试。</string>
+    <string name="pair_in_device_settings">请打开此设备的设置，在蓝牙中配对。</string>
     <string name="battery">电量 %1$s%%</string>
     <string name="mb_free">可用 %1$s MB</string>
     <string name="camera_2_unavailable_on_single">单摄像头手表没有摄像头 2</string>
@@ -191,9 +195,9 @@
     <string name="no_camera_available">没有可用的摄像头</string>
     <string name="camera">摄像头</string>
     <string name="video_quality">视频质量</string>
-    <string name="low_up_to_480p">低（最高 480p）</string>
-    <string name="medium_up_to_720p">中（最高 720p）</string>
-    <string name="high_up_to_1080p">高（最高 1080p）</string>
+    <string name="quality_low">低（480p 或最接近）</string>
+    <string name="quality_medium">中（720p 或最接近）</string>
+    <string name="quality_high">高（1080p 或最接近）</string>
     <string name="duration_per_file">每个文件的时长</string>
     <string name="unlimited">不限</string>
     <string name="record_sound">录制声音</string>

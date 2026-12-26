@@ -5,6 +5,7 @@ package android.content;
 import java.util.Set;
 public interface SharedPreferences {
     String getString(String k,String d); Set<String> getStringSet(String k,Set<String> d);
+    boolean contains(String key);
     Editor edit();
     interface Editor {
         Editor putString(String key,String v);Editor putLong(String key,long value);

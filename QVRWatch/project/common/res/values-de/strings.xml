@@ -18,6 +18,10 @@
     <string name="stop">Stoppen</string>
     <string name="phone_control_on">Telefonsteuerung: an</string>
     <string name="phone_control_off">Telefonsteuerung: aus</string>
+    <string name="phone_control_not_ready">Telefonsteuerung: nicht bereit</string>
+    <string name="settings_damaged">Einstellungen beschädigt. Öffne die Einstellungen, prüfe sie und speichere.</string>
+    <string name="settings_not_saved">Einstellungen konnten nicht gespeichert werden. Versuche es erneut.</string>
+    <string name="pair_in_device_settings">Öffne die Einstellungen dieses Geräts und kopple es über Bluetooth.</string>
     <string name="battery">%1$s%% Akku</string>
     <string name="mb_free">%1$s MB frei</string>
     <string name="camera_2_unavailable_on_single">Kamera 2 gibt es auf Uhren mit nur einer Kamera nicht</string>
@@ -191,9 +195,9 @@
     <string name="no_camera_available">Keine Kamera verfügbar</string>
     <string name="camera">Kamera</string>
     <string name="video_quality">Videoqualität</string>
-    <string name="low_up_to_480p">Niedrig (bis 480p)</string>
-    <string name="medium_up_to_720p">Mittel (bis 720p)</string>
-    <string name="high_up_to_1080p">Hoch (bis 1080p)</string>
+    <string name="quality_low">Niedrig (480p oder nächste)</string>
+    <string name="quality_medium">Mittel (720p oder nächste)</string>
+    <string name="quality_high">Hoch (1080p oder nächste)</string>
     <string name="duration_per_file">Dauer pro Datei</string>
     <string name="unlimited">Kein Limit</string>
     <string name="record_sound">Ton aufnehmen</string>

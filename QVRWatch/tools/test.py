@@ -24,8 +24,9 @@ for index,(module,package) in enumerate([('watch','uk.co.qvr.watch'),('control',
  apk=args.signed[index] if args.signed else ROOT/'build'/module/'aligned.apk'
  if not apk.is_file(): raise SystemExit('Missing '+str(apk)+'. Build both apps with python3 tools/build.py first.')
  if args.signed:
-  cert=subprocess.check_output([str(JAVA),'-jar',str(BT/'lib/apksigner.jar'),'verify','--verbose','--print-certs','--min-sdk-version','29',str(apk)],env=ENV,text=True)
+  cert=subprocess.check_output([str(JAVA),'-jar',str(BT/'lib/apksigner.jar'),'verify','--verbose','--print-certs','--min-sdk-version','24',str(apk)],env=ENV,text=True)
   check('certificate SHA-256 digest: '+expected in cert,'Signing identity mismatch')
+  check('Verified using v2 scheme (APK Signature Scheme v2): true' in cert,'Missing v2 signing')
   check('Verified using v3 scheme (APK Signature Scheme v3): true' in cert,'Missing v3 signing')
  run(BT/'zipalign','-c','-P','16','4',apk)
  badging=subprocess.check_output([str(BT/'aapt2'),'dump','badging',str(apk)],env=ENV,text=True)
@@ -34,6 +35,7 @@ for index,(module,package) in enumerate([('watch','uk.co.qvr.watch'),('control',
  check("targetSdkVersion:'37'" in badging,'Wrong target')
  check(f"versionCode='{CODE}'" in badging,'Version code mismatch')
  check(f"versionName='{VERSION}'" in badging,'Version name mismatch')
+ check('android.permission.BLUETOOTH_ADMIN' not in badging,'Unneeded Bluetooth administration access')
  check('android.permission.INTERNET' not in badging,'Unexpected internet permission')
  check('android.permission.READ_MEDIA_VIDEO' not in badging,'Unneeded library access')
  with zipfile.ZipFile(apk) as z:

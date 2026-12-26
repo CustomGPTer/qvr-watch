@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- QVR Watch – Copyright (C) 2026 Jonathan Jackson – torusapps.com -->
+<!-- Forks must keep the torusapps.com credit. See NOTICE. -->
+<resources>
+    <item type="id" name="primary_action"/>
+</resources>

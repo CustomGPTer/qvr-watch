@@ -18,6 +18,10 @@
     <string name="stop">रोकें</string>
     <string name="phone_control_on">फ़ोन से नियंत्रण: चालू</string>
     <string name="phone_control_off">फ़ोन से नियंत्रण: बंद</string>
+    <string name="phone_control_not_ready">फ़ोन से नियंत्रण: तैयार नहीं</string>
+    <string name="settings_damaged">सेटिंग्स खराब हो गई हैं। सेटिंग्स खोलें, जाँचें और सेव करें।</string>
+    <string name="settings_not_saved">सेटिंग्स सेव नहीं हो सकीं। फिर कोशिश करें।</string>
+    <string name="pair_in_device_settings">इस डिवाइस की सेटिंग्स खोलें और Bluetooth में जोड़ें।</string>
     <string name="battery">%1$s%% बैटरी</string>
     <string name="mb_free">%1$s MB ख़ाली</string>
     <string name="camera_2_unavailable_on_single">एक कैमरे वाली घड़ियों पर कैमरा 2 उपलब्ध नहीं है</string>
@@ -191,9 +195,9 @@
     <string name="no_camera_available">कोई कैमरा उपलब्ध नहीं</string>
     <string name="camera">कैमरा</string>
     <string name="video_quality">वीडियो की क्वालिटी</string>
-    <string name="low_up_to_480p">कम (480p तक)</string>
-    <string name="medium_up_to_720p">मध्यम (720p तक)</string>
-    <string name="high_up_to_1080p">उच्च (1080p तक)</string>
+    <string name="quality_low">कम (480p या सबसे पास)</string>
+    <string name="quality_medium">मध्यम (720p या सबसे पास)</string>
+    <string name="quality_high">उच्च (1080p या सबसे पास)</string>
     <string name="duration_per_file">हर फ़ाइल की अवधि</string>
     <string name="unlimited">असीमित</string>
     <string name="record_sound">आवाज़ रिकॉर्ड करें</string>

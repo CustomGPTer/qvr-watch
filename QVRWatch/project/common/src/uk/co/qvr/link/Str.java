@@ -11,7 +11,7 @@ import android.os.LocaleList;
 /** On-screen text, read from res/values/strings.xml in the phone's language or the one chosen in the app. */
 public final class Str {
   private static String PREFS = "watch";
-  public static final String VERSION = "1.0.3-beta3";
+  public static final String VERSION = "1.0.4-beta4";
   private static final String KEY = "app_language";
   private static volatile Context app, fixed;
   private static volatile String fixedTag = "";
@@ -98,8 +98,25 @@ public final class Str {
     int c = s.indexOf(": ");
     String head = c > 0 ? one(s.substring(0, c)) : null;
     if (head == null) return s;
-    String tail = one(s.substring(c + 2));
-    return tail == null ? head : f(R.string.with_reason, head, tail);
+    String reason = s.substring(c + 2);
+    String tail = one(reason);
+    // A reason with no translation is still worth reading, so it is kept as it came.
+    if (tail == null) tail = tidy(reason);
+    return tail.isEmpty() ? head : f(R.string.with_reason, head, tail);
+  }
+
+  /** ": " and the reason for a failure, ready to add to a heading, or nothing if there is no useful reason. */
+  public static String because(Throwable e) {
+    String reason = e == null ? "" : tidy(e.getMessage());
+    return reason.isEmpty() ? "" : ": " + reason;
+  }
+
+  /** Removes addresses, file paths and Java class names from a system message and keeps it short enough to read. */
+  public static String tidy(String s) {
+    if (s == null) return "";
+    s = s.replaceAll("\\S*://\\S*", "").replaceAll("(^|\\s)/\\S+", "$1")
+        .replaceAll("\\b(?:[A-Za-z_$][\\w$]*\\.)+[\\w$]*(?:Exception|Error)\\b:?", "").replaceAll("\\s+", " ").trim();
+    return s.length() > 90 ? s.substring(0, 89).trim() + "…" : s;
   }
 
   private static synchronized String one(String s) {

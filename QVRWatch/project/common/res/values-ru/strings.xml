@@ -18,6 +18,10 @@
     <string name="stop">Остановить</string>
     <string name="phone_control_on">Управление с телефона: вкл.</string>
     <string name="phone_control_off">Управление с телефона: выкл.</string>
+    <string name="phone_control_not_ready">Управление с телефона: не готово</string>
+    <string name="settings_damaged">Настройки повреждены. Откройте Настройки, проверьте их и сохраните.</string>
+    <string name="settings_not_saved">Не удалось сохранить настройки. Повторите попытку.</string>
+    <string name="pair_in_device_settings">Откройте настройки этого устройства и выполните сопряжение по Bluetooth.</string>
     <string name="battery">Заряд %1$s%%</string>
     <string name="mb_free">Свободно %1$s МБ</string>
     <string name="camera_2_unavailable_on_single">Камера 2 недоступна на часах с одной камерой</string>
@@ -191,9 +195,9 @@
     <string name="no_camera_available">Нет доступной камеры</string>
     <string name="camera">Камера</string>
     <string name="video_quality">Качество видео</string>
-    <string name="low_up_to_480p">Низкое (до 480p)</string>
-    <string name="medium_up_to_720p">Среднее (до 720p)</string>
-    <string name="high_up_to_1080p">Высокое (до 1080p)</string>
+    <string name="quality_low">Низкое (480p или ближайшее)</string>
+    <string name="quality_medium">Среднее (720p или ближайшее)</string>
+    <string name="quality_high">Высокое (1080p или ближайшее)</string>
     <string name="duration_per_file">Длительность файла</string>
     <string name="unlimited">Любая</string>
     <string name="record_sound">Записывать звук</string>

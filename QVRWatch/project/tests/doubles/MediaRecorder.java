@@ -3,5 +3,6 @@
 // Forks must keep the torusapps.com credit. See NOTICE.
 package android.media;
 public class MediaRecorder {
-    public void stop(){} public void release(){} public void reset(){}
+    public static int released;
+    public void stop(){} public void release(){released++;} public void reset(){}
 }

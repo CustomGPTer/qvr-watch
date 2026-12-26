@@ -18,6 +18,10 @@
     <string name="stop">Stop</string>
     <string name="phone_control_on">Phone control: on</string>
     <string name="phone_control_off">Phone control: off</string>
+    <string name="phone_control_not_ready">Phone control: not ready</string>
+    <string name="settings_damaged">Settings were damaged. Open Settings, check them and save.</string>
+    <string name="settings_not_saved">Settings could not be saved. Try again.</string>
+    <string name="pair_in_device_settings">Open the settings on this device and pair in Bluetooth.</string>
     <string name="battery">%1$s%% battery</string>
     <string name="mb_free">%1$s MB free</string>
     <string name="camera_2_unavailable_on_single">Camera 2 unavailable on single-camera watches</string>
@@ -191,9 +195,9 @@
     <string name="no_camera_available">No camera available</string>
     <string name="camera">Camera</string>
     <string name="video_quality">Video quality</string>
-    <string name="low_up_to_480p">Low (up to 480p)</string>
-    <string name="medium_up_to_720p">Medium (up to 720p)</string>
-    <string name="high_up_to_1080p">High (up to 1080p)</string>
+    <string name="quality_low">Low (480p or nearest)</string>
+    <string name="quality_medium">Medium (720p or nearest)</string>
+    <string name="quality_high">High (1080p or nearest)</string>
     <string name="duration_per_file">Duration per file</string>
     <string name="unlimited">Unlimited</string>
     <string name="record_sound">Record sound</string>

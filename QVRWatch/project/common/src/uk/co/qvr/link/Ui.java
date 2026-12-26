@@ -56,7 +56,8 @@ public final class Ui {
         TextView v=new TextView(c);v.setText(t);v.setTextColor(TEXT);v.setTextSize(size);v.setGravity(Gravity.CENTER);v.setPadding(0,dp(c,6),0,dp(c,6));return v;
     }
     public static void fitTimer(TextView t,int maxSize) {
-        t.setSingleLine(true);t.setAutoSizeTextTypeUniformWithConfiguration(10,maxSize,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        // One line, measured against the real width. A scrolling line is never too long, so it was cut off instead of shrunk.
+        t.setMaxLines(1);t.setHorizontallyScrolling(false);t.setAutoSizeTextTypeUniformWithConfiguration(10,maxSize,1,android.util.TypedValue.COMPLEX_UNIT_SP);
     }
     public static GradientDrawable bg(int color,int radius) { GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d; }
     public static Button button(Context c,LinearLayout parent,String t,View.OnClickListener action) {
@@ -65,5 +66,14 @@ public final class Ui {
     }
     public static void primary(Button b,boolean stop) { b.setBackground(bg(stop?RED:GREEN,dp(b.getContext(),18)));b.setTextSize(21);b.setMinHeight(dp(b.getContext(),64)); }
     public static void note(Context c,LinearLayout p,String t) { TextView v=text(c,t,12);v.setTextColor(MUTED);p.addView(v); }
+    /** Opens Bluetooth settings, or says where to look on a device that has no such screen. */
+    public static void bluetoothSettings(Activity a) {
+        for(String action:new String[]{android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,android.provider.Settings.ACTION_SETTINGS})try{
+            a.startActivity(new Intent(action));
+            if(android.provider.Settings.ACTION_SETTINGS.equals(action))toast(a,Str.t(R.string.pair_in_device_settings));
+            return;
+        }catch(ActivityNotFoundException|SecurityException unavailable){}
+        toast(a,Str.t(R.string.pair_in_device_settings));
+    }
     public static void toast(Context c,String t) { Toast.makeText(c,t,Toast.LENGTH_LONG).show(); }
 }

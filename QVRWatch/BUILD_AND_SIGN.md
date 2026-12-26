@@ -1,6 +1,6 @@
-# QVR Watch and QVR Watch Control 1.0.3-beta3
+# QVR Watch and QVR Watch Control 1.0.4-beta4
 
-Both modules use version code 4, minimum API 29 and target API 37. The build compiles against API 36. The source bundle contains neither signing material nor a toolchain. No Gradle installation is required.
+Both modules use version code 5, minimum API 29 and target API 37. The build compiles against API 36. The source bundle contains neither signing material nor a toolchain. No Gradle installation is required.
 
 ## Prepare the host
 
@@ -19,9 +19,9 @@ For a non-standard SDK layout, set BUILD_TOOLS to the directory containing aapt2
 
 The first command writes aligned **unsigned** APKs at build/watch/aligned.apk and build/control/aligned.apk. The second runs host transport and policy tests and checks the manifest, ZIP integrity, contents and alignment of both builds. The last command is optional and builds unsigned instrumentation APKs at build/validation-watch/aligned.apk and build/validation-control/aligned.apk.
 
-For additional service regressions provide the external test dependency org.json:json:20240303, for example from a local Maven repository. It is used only on the host.
+For additional service regressions provide the external test dependency org.json:json:20260719, for example from a local Maven repository. It is used only on the host.
 
-    python3 tools/service_tests.py "$HOME/.m2/repository/org/json/json/20240303/json-20240303.jar"
+    python3 tools/service_tests.py "$HOME/.m2/repository/org/json/json/20260719/json-20260719.jar"
 
 That test runs the compiled production watch service, controller and file handling with deterministic Android substitutes, including a delayed Bluetooth connection, stop at a clip boundary and temporary MediaStore errors. The test doubles under project/tests are excluded from both applications.
 
@@ -33,12 +33,12 @@ Use a private keystore outside this tree. Android requires the existing signing 
     for module in watch control
     do
       java -jar "$BT/lib/apksigner.jar" sign --ks "$KEYSTORE" --ks-key-alias "$ALIAS" \
-        --v1-signing-enabled false --v2-signing-enabled false --v3-signing-enabled true \
+        --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true \
         --v4-signing-enabled false --out "$module.apk" "build/$module/aligned.apk"
-      java -jar "$BT/lib/apksigner.jar" verify --verbose --print-certs "$module.apk"
+      java -jar "$BT/lib/apksigner.jar" verify --verbose --print-certs --min-sdk-version 24 "$module.apk"
     done
 
-For the original release identity, use the following command with the two signed files in watch, controller order. It verifies the expected certificate fingerprint, v3 signature, alignment and equality of application entries against the current unsigned builds.
+For the original release identity, use the following command with the two signed files in watch, controller order. It verifies the expected certificate fingerprint, v2 and v3 signatures, alignment and equality of application entries against the current unsigned builds.
 
     python3 tools/test.py --signed watch.apk control.apk
 

@@ -23,9 +23,14 @@ public final class Smoke extends Instrumentation {
         JSONObject changed=new JSONObject();changed.put("camera","1").put("quality",2).put("minutes",15).put("audio",false).put("segments",true).put("revision",9);
         Settings s=new Settings(changed);check(s.camera.equals("1")&&s.quality==2&&s.minutes==15&&!s.audio&&s.segments&&s.revision==9&&s.validate().isEmpty(),"Remote settings serialization");
         s.minutes=2;check(!s.validate().isEmpty(),"Reject unsupported duration");s.minutes=15;s.quality=20;check(!s.validate().isEmpty(),"Reject unsupported quality");
+        check(Class.forName(pkg+(pkg.endsWith("watchcontrol")?".LinkService":".WatchService")).getField("instance").get(null)==null,"App is idle before the test");
         Intent i=new Intent().setClassName(pkg,pkg+".MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         activity=startActivitySync(i);waitForIdleSync();final Activity opened=activity;
-        runOnMainSync(()->{View decor=opened.getWindow().getDecorView();check(text(decor,pkg.endsWith("watchcontrol")?"QVR Watch Control":"QVR Watch"),"Launcher heading");check(text(decor,pkg.endsWith("watchcontrol")?"Watch not connected":"Record"),"Primary control rendered");});
+        runOnMainSync(()->{View decor=opened.getWindow().getDecorView();check(text(decor,pkg.endsWith("watchcontrol")?"QVR Watch Control":"QVR Watch"),"Launcher heading");
+            // Found by its ID and compared with the wording for the language on screen, so any language passes and a wrong action does not.
+            View primary=decor.findViewById(R.id.primary_action);
+            check(primary instanceof Button&&primary.isShown(),"Primary control rendered");
+            check(Str.t(pkg.endsWith("watchcontrol")?R.string.watch_not_connected:R.string.record).contentEquals(((Button)primary).getText()),"Primary control wording");});
         result.putString("result","PASS "+checks+" Android runtime assertions; no recording or pairing performed");finish(Activity.RESULT_OK,result);
     }catch(Throwable e){result.putString("result","FAIL after "+checks+" checks: "+e);finish(Activity.RESULT_CANCELED,result);}finally{if(activity!=null){final Activity opened=activity;runOnMainSync(()->opened.finish());}}}
 }

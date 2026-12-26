@@ -18,6 +18,10 @@
     <string name="stop">Parar</string>
     <string name="phone_control_on">Controle pelo celular: sim</string>
     <string name="phone_control_off">Controle pelo celular: não</string>
+    <string name="phone_control_not_ready">Controle pelo celular: não pronto</string>
+    <string name="settings_damaged">As configurações foram danificadas. Abra Configurações, confira e salve.</string>
+    <string name="settings_not_saved">Não foi possível salvar as configurações. Tente de novo.</string>
+    <string name="pair_in_device_settings">Abra as configurações deste aparelho e faça o pareamento por Bluetooth.</string>
     <string name="battery">%1$s%% de bateria</string>
     <string name="mb_free">%1$s MB livres</string>
     <string name="camera_2_unavailable_on_single">A câmera 2 não está disponível em relógios com uma só câmera</string>
@@ -191,9 +195,9 @@
     <string name="no_camera_available">Nenhuma câmera disponível</string>
     <string name="camera">Câmera</string>
     <string name="video_quality">Qualidade do vídeo</string>
-    <string name="low_up_to_480p">Baixa (até 480p)</string>
-    <string name="medium_up_to_720p">Média (até 720p)</string>
-    <string name="high_up_to_1080p">Alta (até 1080p)</string>
+    <string name="quality_low">Baixa (480p ou próxima)</string>
+    <string name="quality_medium">Média (720p ou próxima)</string>
+    <string name="quality_high">Alta (1080p ou próxima)</string>
     <string name="duration_per_file">Duração por arquivo</string>
     <string name="unlimited">Ilimitado</string>
     <string name="record_sound">Gravar som</string>

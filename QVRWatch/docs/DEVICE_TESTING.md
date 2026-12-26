@@ -1,6 +1,6 @@
 # Physical-device acceptance checks
 
-Status: NOT EXECUTED in the build environment. No Android device, emulator, physical Bluetooth link or watch camera was attached. Host transport tests exercise production framing over loopback sockets; they do not prove Bluetooth hardware interoperability.
+Status: NOT EXECUTED on a physical watch. For 1.0.4-beta4 the watch app was driven on Android 10, 13, 14, 16 and 17 emulators with an emulated camera: recording with and without sound, quick starts and stops, timed files with the screen off, closing during a recording, damaged settings, permission prompts, screen rebuilds, Recordings and deletion. Both apps were also run together over a simulated Bluetooth link. A real Bluetooth link and a real watch camera still need these checks.
 
 Use a full Android 10+ watch with camera(s), Bluetooth Classic RFCOMM and a video player, and an Android 10+ phone. Keep existing important recordings backed up. Record the actual watch model, OS/build, cameras visible to the app and phone model before testing.
 
@@ -38,6 +38,16 @@ Use a full Android 10+ watch with camera(s), Bluetooth Classic RFCOMM and a vide
 21. Start on one paired watch and select a second before the first connects. Verify name and address, stale dialog rejection and absence of unintended commands. Reconnect to the same watch and verify stale controls are invalidated.
 22. Stop during startup, during an automatic transition and during normal capture, from both devices. Confirm the result beside the timer. Confirm smooth timer increments, the storage or battery failure reason at rollover and removal of the local notification when recording is blocked.
 23. Disable phone control from the notification and inside the app while recording. Both must leave capture running until Stop.
+
+## Additional checks for 1.0.4-beta4
+
+24. Record one-minute files with next file on, the watch unplugged and its screen off, for at least ten minutes. Compare the start and end of each file with a clock. Every file must play, and the gaps must stay short.
+25. Turn Bluetooth off on the phone, or walk out of range, again and again while recording. The watch must keep recording, and the phone must show the real state each time it reconnects.
+26. Turn Bluetooth off on the watch, then choose a phone. The button must read "Phone control: not ready" until Bluetooth is back, and the success message must appear only then.
+27. While recording, change the authorised phone. The first phone must lose its status straight away and the recording must carry on.
+28. Hold Record on the watch, start and stop a recording from the phone, then let go. No extra recording may start.
+29. Occupy the camera with another app, press Record and then Stop. Stop must show at once, and nothing may start later when the camera becomes free.
+30. Change the text size or language with Settings open and a change not yet saved, on both apps. The change must still be there. On the phone, reconnect to another watch first and check that the draft is refused.
 
 ## Optional instrumentation smoke tests
 

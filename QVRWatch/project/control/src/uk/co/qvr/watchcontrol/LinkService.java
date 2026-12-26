@@ -23,16 +23,22 @@ public final class LinkService extends Service {
     // Every connection, including a reconnect to the same address, has its own identity.
     private boolean alive,connected;
     private long generation,pendingSince,connectedAt,lastSeen;
-    private String address="",identity="",pending="",operation="",lastResult="",confirmed="";
+    private String address="",identity="",pending="",operation="",lastResult="",confirmed="",finalResult="";
     private JSONObject status=new JSONObject();
     private BluetoothSocket socket;
     private Thread link;
 
     public static final class ViewState {
-        public String connection="Disconnected",result="",identity="";
-        public boolean waiting,fresh;
+        public String connection="Disconnected",result="",identity="",device="";
+        public boolean waiting,fresh,unavailable;
         public long lastSeen;
         public JSONObject state=new JSONObject();
+        /** The connection in words. The watch's own name and address are never translated or cut. */
+        public String line(){
+            String words=Str.show(connection);
+            if(!device.isEmpty())words="Connected".equals(connection)?words+" · "+device:device+" · "+words;
+            return unavailable?words+" · "+Str.show("status unavailable"):words;
+        }
     }
     public static ViewState view(){
         LinkService service=instance;
@@ -41,7 +47,7 @@ public final class LinkService extends Service {
     private synchronized ViewState snapshot(){
         ViewState v=new ViewState();
         v.fresh=fresh();
-        v.connection=message+(connected&&!v.fresh?" · status unavailable":"");
+        v.connection=message;v.device=confirmed;v.unavailable=connected&&!v.fresh;
         v.result=lastResult;v.waiting=!pending.isEmpty();
         if(v.fresh){v.identity=identity;v.lastSeen=lastSeen;v.state=status;}
         return v;
@@ -72,7 +78,7 @@ public final class LinkService extends Service {
     public synchronized int onStartCommand(Intent intent,int flags,int id){
         if(intent==null||intent.getBooleanExtra("disconnect",false)){invalidate();stopSelf(id);return START_NOT_STICKY;}
         try{startForeground(2,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);}
-        catch(Exception e){message="Cannot keep Bluetooth connection: "+e.getMessage();stopSelf(id);return START_NOT_STICKY;}
+        catch(Exception e){message="Cannot keep Bluetooth connection"+Str.because(e);stopSelf(id);return START_NOT_STICKY;}
         String next=selected();
         if(next.isEmpty()){message="Choose a paired watch";stopSelf(id);return START_NOT_STICKY;}
         if(!next.equals(address)||link==null||!link.isAlive()){
@@ -86,7 +92,7 @@ public final class LinkService extends Service {
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent disconnect=PendingIntent.getService(this,1,new Intent(this,LinkService.class).putExtra("disconnect",true),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this,"link").setSmallIcon(uk.co.qvr.watchcontrol.R.drawable.ic_record)
-            .setContentTitle("QVR Watch Control").setContentText(Str.show(message)).setContentIntent(open)
+            .setContentTitle("QVR Watch Control").setContentText(snapshot().line()).setContentIntent(open)
             .setOngoing(true).setDefaults(0).setOnlyAlertOnce(true)
             .addAction(new Notification.Action.Builder(null,Str.show("Disconnect"),disconnect).build()).build();
     }
@@ -121,21 +127,26 @@ public final class LinkService extends Service {
                     confirmed=(name==null?"Watch":name)+" · "+target;
                     identity=UUID.randomUUID().toString();
                     connected=true;connectedAt=SystemClock.elapsedRealtime();
-                    message=confirmed+" · waiting for status";updateNotification();
+                    message="waiting for status";updateNotification();
                 }
                 InputStream in=current.getInputStream();String packet;
                 while((packet=Wire.read(in))!=null){
-                    JSONObject j=new JSONObject(packet);
+                    JSONObject j;
+                    try{j=new JSONObject(packet);}catch(JSONException e){throw new IOException("Incompatible watch app version");}
                     synchronized(this){
                         if(!active(token,target,current))break;
                         if(j.optInt("v")!=Wire.VERSION)throw new IOException("Incompatible watch app version");
                         if("status".equals(j.optString("type"))){
-                            if(!j.optString("capture").equals(status.optString("capture"))&&pending.isEmpty())lastResult="";
+                            // Nothing is shown as live, and no button works, until the whole status makes sense.
+                            if(!Status.valid(j))throw new IOException("Incompatible watch app version");
+                            // The watch's word replaces an old reply: a new session, a clip since recovered, or a first status after a lost link.
+                            if(pending.isEmpty()&&(lastSeen==0||!j.optString("capture").equals(status.optString("capture"))
+                                    ||!finalResult.isEmpty()&&!finalResult.equals(j.optString("result")))){lastResult="";finalResult="";}
                             status=j;lastSeen=SystemClock.elapsedRealtime();
-                            message="Connected · "+confirmed;updateNotification();
+                            message="Connected";updateNotification();
                         }else if("ack".equals(j.optString("type"))&&!pending.isEmpty()&&pending.equals(j.optString("id"))){
                             if(!j.optString("result").isEmpty()){
-                                try{lastResult=Policy.Result.valueOf(j.optString("result")).text;}
+                                try{lastResult=Policy.Result.valueOf(j.optString("result")).text;finalResult="IDLE".equals(j.optString("result"))?"":j.optString("result");}
                                 catch(IllegalArgumentException e){lastResult="Check watch status";}
                             }else if(!j.optBoolean("ok"))lastResult=j.optString("error","Command failed");
                             else if("settings".equals(operation))lastResult="Settings saved";
@@ -148,8 +159,9 @@ public final class LinkService extends Service {
                 throw new IOException("Watch disconnected");
             }catch(Exception e){
                 synchronized(this){
-                    if(matches(token,target)){
-                        message=e.getMessage()==null?"Connection lost":e.getMessage();
+                    // A link that lost() has already closed has its own message.
+                    if(matches(token,target)&&socket==attempt){
+                        message=Str.tidy(e.getMessage());if(message.isEmpty())message="Connection lost";
                         if(!pending.isEmpty())lastResult="Connection lost. Check watch status after reconnecting.";
                     }
                 }
@@ -167,9 +179,9 @@ public final class LinkService extends Service {
             if(!alive)return;
             long now=SystemClock.elapsedRealtime();
             if(connected&&now-(lastSeen>0?lastSeen:connectedAt)>10000){
-                message="Watch status timed out. Reconnecting";close(socket);resetConnection();
+                lost("Watch status timed out. Reconnecting","No acknowledgement. Check watch status before trying again.");
             }else if(!pending.isEmpty()&&now-pendingSince>10000){
-                lastResult="No acknowledgement. Check watch status before trying again.";close(socket);resetConnection();
+                lost("Connection lost","No acknowledgement. Check watch status before trying again.");
             }
             handler.postDelayed(this,1000);
         }
@@ -188,7 +200,7 @@ public final class LinkService extends Service {
             if(rendered.state.has("capture"))packet.put("capture",capture);
             if(settings!=null)packet.put("settings",settings);
         }catch(Exception e){return "Invalid settings";}
-        pending=id;operation=op;pendingSince=SystemClock.elapsedRealtime();lastResult="Sending…";
+        pending=id;operation=op;pendingSince=SystemClock.elapsedRealtime();lastResult="Sending…";finalResult="";
         try{
             writer.execute(()->{
                 try{
@@ -200,10 +212,8 @@ public final class LinkService extends Service {
                     Wire.write(out,packet.toString());
                 }catch(Exception e){
                     synchronized(this){
-                        if(active(token,target,current)&&id.equals(pending)){
-                            lastResult="Command was not confirmed. Reconnect and check watch status.";
-                            close(current);resetConnection();
-                        }
+                        if(active(token,target,current)&&id.equals(pending))
+                            lost("Connection lost","Command was not confirmed. Reconnect and check watch status.");
                     }
                 }
             });
@@ -211,11 +221,16 @@ public final class LinkService extends Service {
         return "";
     }
     private static void close(BluetoothSocket s){try{if(s!=null)s.close();}catch(Exception ignored){}}
+    /** Every way of losing the link ends here, so the label, the last reply and the notification always agree. */
+    private void lost(String label,String unanswered){
+        if(!pending.isEmpty())lastResult=unanswered;
+        message=label;close(socket);resetConnection();updateNotification();
+    }
     private void resetConnection(){
         connected=false;lastSeen=0;socket=null;identity="";pending="";confirmed="";status=new JSONObject();
     }
     private synchronized void invalidate(){
-        generation++;address="";message="Not connected";lastResult="";
+        generation++;address="";message="Not connected";lastResult="";finalResult="";
         if(link!=null)link.interrupt();link=null;
         close(socket);resetConnection();
     }

@@ -8,7 +8,7 @@ from pathlib import Path
 import os,sys,shutil
 prerequisites()
 if len(sys.argv)!=2 or not Path(sys.argv[1]).is_file():
-    raise SystemExit("Supply the path to org.json:json:20240303 as the only argument.")
+    raise SystemExit("Supply the path to org.json:json:20260719 as the only argument.")
 out=ROOT/'build/service-tests'
 if out.exists(): shutil.rmtree(out)
 out.mkdir(parents=True)
