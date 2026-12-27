@@ -237,7 +237,10 @@ public final class WatchService extends Service {
             recorder.setVideoEncodingBitRate(profile.bitrate);
             if(settings.audio){recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);recorder.setAudioSamplingRate(44100);recorder.setAudioEncodingBitRate(96000);}
             recorder.setOrientationHint(Cameras.orientation(this,ch));
-            long fileBudget=Policy.budget(safeFree());if(fileBudget<=0)throw new IOException("Storage filled while starting");recorder.setMaxFileSize(fileBudget);
+            // Free space is watched by tick, which ends the clip while there is still room to finish it. If the recorder stops itself at a
+            // size limit, some Android 10 media services crash and the clip is lost, so its limit is set where no clip can reach it.
+            if(Policy.budget(safeFree())<=0)throw new IOException("Storage filled while starting");
+            recorder.setMaxFileSize(Files.capacity());
             // The service ends a timed clip itself. Some Android 10 media services crash when the recorder reaches its own limit,
             // which leaves the clip unplayable, so that limit is only a later backstop.
             if(settings.minutes>0)recorder.setMaxDuration(settings.minutes*60000+5000);

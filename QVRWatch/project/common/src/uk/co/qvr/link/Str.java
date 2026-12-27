@@ -11,7 +11,7 @@ import android.os.LocaleList;
 /** On-screen text, read from res/values/strings.xml in the phone's language or the one chosen in the app. */
 public final class Str {
   private static String PREFS = "watch";
-  public static final String VERSION = "1.0.4-beta4";
+  public static final String VERSION = "1.0.5-beta5";
   private static final String KEY = "app_language";
   private static volatile Context app, fixed;
   private static volatile String fixedTag = "";

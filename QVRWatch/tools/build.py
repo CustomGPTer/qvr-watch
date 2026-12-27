@@ -14,8 +14,8 @@ JAVAC=[JAVA,"-m","jdk.compiler/com.sun.tools.javac.Main"]
 SDK=Path(ENV.get("ANDROID_HOME") or ENV.get("ANDROID_SDK_ROOT") or Path.home()/"Android/Sdk")
 BT=Path(ENV.get("BUILD_TOOLS", SDK/"build-tools/35.0.0"))
 PLATFORM=Path(ENV.get("ANDROID_JAR", SDK/"platforms/android-36/android.jar"))
-VERSION="1.0.4-beta4"
-CODE="5"
+VERSION="1.0.5-beta5"
+CODE="6"
 
 def prerequisites(signed=False):
     missing=[]

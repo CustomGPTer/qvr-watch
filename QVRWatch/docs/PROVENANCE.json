@@ -1,8 +1,8 @@
 {
-  "release": "1.0.4-beta4",
-  "versionCode": 5,
-  "source": "QVR Watch and QVR Watch Control 1.0.3-beta3",
-  "changes": "Corrections to recording, recovery, phone control, settings and wording in both apps",
+  "release": "1.0.5-beta5",
+  "versionCode": 6,
+  "source": "QVR Watch and QVR Watch Control 1.0.4-beta4",
+  "changes": "Clips are no longer lost on Android 10 when storage runs out while recording. QVR Watch Control has only the new version number",
   "compileSdk": 36,
   "minSdk": 29,
   "targetSdk": 37,

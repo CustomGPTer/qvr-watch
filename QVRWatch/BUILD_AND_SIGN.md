@@ -1,4 +1,4 @@
-# QVR Watch and QVR Watch Control 1.0.4-beta4
+# QVR Watch and QVR Watch Control 1.0.5-beta5
 
 Both modules use version code 5, minimum API 29 and target API 37. The build compiles against API 36. The source bundle contains neither signing material nor a toolchain. No Gradle installation is required.
 

@@ -1,6 +1,6 @@
 # Physical-device acceptance checks
 
-Status: NOT EXECUTED on a physical watch. For 1.0.4-beta4 the watch app was driven on Android 10, 13, 14, 16 and 17 emulators with an emulated camera: recording with and without sound, quick starts and stops, timed files with the screen off, closing during a recording, damaged settings, permission prompts, screen rebuilds, Recordings and deletion. Both apps were also run together over a simulated Bluetooth link. A real Bluetooth link and a real watch camera still need these checks.
+Status: NOT EXECUTED on a physical watch. For 1.0.4-beta4 the watch app was driven on Android 10, 13, 14, 16 and 17 emulators with an emulated camera: recording with and without sound, quick starts and stops, timed files with the screen off, closing during a recording, damaged settings, permission prompts, screen rebuilds, Recordings and deletion. Both apps were also run together over a simulated Bluetooth link. For 1.0.5-beta5 the watch app was driven on Android 10, 13, 16 and 17 emulators with storage almost full, with space freed during a recording, with timed files and with normal recordings. A real Bluetooth link and a real watch camera still need these checks.
 
 Use a full Android 10+ watch with camera(s), Bluetooth Classic RFCOMM and a video player, and an Android 10+ phone. Keep existing important recordings backed up. Record the actual watch model, OS/build, cameras visible to the app and phone model before testing.
 
@@ -48,6 +48,10 @@ Use a full Android 10+ watch with camera(s), Bluetooth Classic RFCOMM and a vide
 28. Hold Record on the watch, start and stop a recording from the phone, then let go. No extra recording may start.
 29. Occupy the camera with another app, press Record and then Stop. Stop must show at once, and nothing may start later when the camera becomes free.
 30. Change the text size or language with Settings open and a change not yet saved, on both apps. The change must still be there. On the phone, reconnect to another watch first and check that the draft is refused.
+
+## Additional check for 1.0.5-beta5
+
+31. Fill the watch until about 300 MB is free, then record until it stops by itself. The clip must be in Recordings and play to the end.
 
 ## Optional instrumentation smoke tests
 

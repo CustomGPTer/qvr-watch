@@ -149,5 +149,7 @@ final class Files {
             try{if(file!=null)file.close();}catch(Exception ignored){}
         }
     }
+    /** All the storage there is, used or not. No recording can grow this large. */
+    static long capacity() { return new StatFs(Environment.getExternalStorageDirectory().getPath()).getTotalBytes(); }
     static long free() { return new StatFs(Environment.getExternalStorageDirectory().getPath()).getAvailableBytes(); }
 }

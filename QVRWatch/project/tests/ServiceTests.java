@@ -125,6 +125,20 @@ public final class ServiceTests {
         return link;
     }
     static Object get(Object o,String n)throws Exception{return field(o,n).get(o);}
+    /** Storage running out while recording, put right in 1.0.5-beta5: the watch ends the clip, never the recorder. */
+    static void storage()throws Exception{
+        MediaMetadataRetriever.value="14000";long limit=Policy.RESERVE+Policy.HEADROOM;
+        WatchService s=capture(true);Runnable tick=(Runnable)get(s,"tick");
+        StatFs.bytes=limit+1;tick.run();
+        check(WatchService.status().getBoolean("recording"),"Recording goes on while there is room to finish the clip");
+        StatFs.bytes=900000000;tick.run();
+        check(WatchService.status().getBoolean("recording"),"Space freed while recording does not end it");
+        StatFs.bytes=limit;tick.run();
+        check(!WatchService.status().getBoolean("recording")&&WatchService.status().getString("result").equals("SAVED")
+            &&WatchService.status().getString("message").contains("250 MB")&&s.resolver.published==1,"Low storage ends and saves the clip");
+        for(long free:new long[]{limit+1,1000000000L,7999999999L}){StatFs.bytes=free;check(Files.capacity()>free,"The recorder's own limit is past all free space");}
+        StatFs.bytes=1000000000;
+    }
     /** One case for each fault put right in 1.0.4-beta4. */
     static void corrections()throws Exception{
         MediaMetadataRetriever.value="14000";
@@ -224,7 +238,7 @@ public final class ServiceTests {
     }
     public static void main(String[] args)throws Exception{
         // Services under test keep a writer thread, so the result is given with an explicit exit.
-        try{watch();control();corrections();}catch(Throwable e){e.printStackTrace();System.exit(1);}
+        try{watch();storage();control();corrections();}catch(Throwable e){e.printStackTrace();System.exit(1);}
         System.out.println("PASS: "+count+" compiled service and MediaStore checks with Android test doubles");System.exit(0);
     }
 }
